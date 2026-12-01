@@ -1,7 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { Deck } from '../utils/deck';
 import {
-  calculateHandValue,
   isBlackjack,
   isBust,
   shouldDealerHit,
@@ -13,7 +12,7 @@ import {
 import { GAME_STATES } from '../utils/constants';
 
 export const useBlackjackGame = (numberOfDecks = 6) => {
-  const [deck, setDeck] = useState(() => new Deck(numberOfDecks));
+  const [deck] = useState(() => new Deck(numberOfDecks));
   const [gameState, setGameState] = useState(GAME_STATES.BETTING);
   const [playerHands, setPlayerHands] = useState([[]]);
   const [dealerHand, setDealerHand] = useState([]);

@@ -19,7 +19,6 @@ const CardCountingTrainer = ({ settings }) => {
   const [speed, setSpeed] = useState(2000);
   const [isRunning, setIsRunning] = useState(false);
   const [showCount, setShowCount] = useState(false);
-  const [practiceMode, setPracticeMode] = useState('running');
   const [results, setResults] = useState({ correct: 0, incorrect: 0 });
   const [feedback, setFeedback] = useState(null);
 

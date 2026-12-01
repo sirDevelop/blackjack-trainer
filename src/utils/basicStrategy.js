@@ -1,92 +1,93 @@
-const HARD_STRATEGY = {
-  '5': { '2': 'H', '3': 'H', '4': 'H', '5': 'H', '6': 'H', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '6': { '2': 'H', '3': 'H', '4': 'H', '5': 'H', '6': 'H', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '7': { '2': 'H', '3': 'H', '4': 'H', '5': 'H', '6': 'H', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '8': { '2': 'H', '3': 'H', '4': 'H', '5': 'H', '6': 'H', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '9': { '2': 'H', '3': 'D', '4': 'D', '5': 'D', '6': 'D', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '10': { '2': 'D', '3': 'D', '4': 'D', '5': 'D', '6': 'D', '7': 'D', '8': 'D', '9': 'D', '10': 'H', 'A': 'H' },
-  '11': { '2': 'D', '3': 'D', '4': 'D', '5': 'D', '6': 'D', '7': 'D', '8': 'D', '9': 'D', '10': 'D', 'A': 'D' },
-  '12': { '2': 'H', '3': 'H', '4': 'S', '5': 'S', '6': 'S', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '13': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '14': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '15': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'H', '8': 'H', '9': 'H', '10': 'R', 'A': 'R' },
-  '16': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'H', '8': 'H', '9': 'R', '10': 'R', 'A': 'R' },
-  '17': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' },
-  '18': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' },
-  '19': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' },
-  '20': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' },
-  '21': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' }
+// Basic strategy engine — the single source of truth for the trainer, the
+// in-game hints and the printable charts.
+//
+// Rules: 4–8 decks, dealer hits soft 17 (H17), double after split (DAS),
+// late surrender (LS). Ten-value cards (10, J, Q, K) are interchangeable.
+
+export const RULES_LABEL = '6 decks · Dealer hits soft 17 · Double after split · Late surrender';
+
+export const DEALER_UPCARDS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
+
+// Cell codes:
+//   H  hit            S  stand
+//   D  double, otherwise hit         Ds double, otherwise stand
+//   R  surrender, otherwise hit      Rs surrender, otherwise stand
+//   P  split          Rp surrender, otherwise split
+//   -  (pairs only) don't split — play the hand by its total
+export const CODE_LABELS = {
+  H: 'Hit',
+  S: 'Stand',
+  D: 'Double (else hit)',
+  Ds: 'Double (else stand)',
+  R: 'Surrender (else hit)',
+  Rs: 'Surrender (else stand)',
+  P: 'Split',
+  Rp: 'Surrender (else split)',
 };
 
-const SOFT_STRATEGY = {
-  '13': { '2': 'H', '3': 'H', '4': 'H', '5': 'D', '6': 'D', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '14': { '2': 'H', '3': 'H', '4': 'H', '5': 'D', '6': 'D', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '15': { '2': 'H', '3': 'H', '4': 'D', '5': 'D', '6': 'D', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '16': { '2': 'H', '3': 'H', '4': 'D', '5': 'D', '6': 'D', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '17': { '2': 'H', '3': 'D', '4': 'D', '5': 'D', '6': 'D', '7': 'H', '8': 'H', '9': 'H', '10': 'H', 'A': 'H' },
-  '18': { '2': 'D', '3': 'D', '4': 'D', '5': 'D', '6': 'D', '7': 'S', '8': 'S', '9': 'H', '10': 'H', 'A': 'H' },
-  '19': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'D', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' },
-  '20': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' },
-  '21': { '2': 'S', '3': 'S', '4': 'S', '5': 'S', '6': 'S', '7': 'S', '8': 'S', '9': 'S', '10': 'S', 'A': 'S' }
+const row = (codes) =>
+  Object.fromEntries(codes.trim().split(/\s+/).map((code, i) => [DEALER_UPCARDS[i], code]));
+
+//                   2  3  4  5  6  7  8  9  10 A
+const ALL_HIT = row('H  H  H  H  H  H  H  H  H  H');
+const ALL_STAND = row('S  S  S  S  S  S  S  S  S  S');
+
+export const HARD_TABLE = {
+  4: ALL_HIT, 5: ALL_HIT, 6: ALL_HIT, 7: ALL_HIT, 8: ALL_HIT,
+  9: row('H  D  D  D  D  H  H  H  H  H'),
+  10: row('D  D  D  D  D  D  D  D  H  H'),
+  11: row('D  D  D  D  D  D  D  D  D  D'),
+  12: row('H  H  S  S  S  H  H  H  H  H'),
+  13: row('S  S  S  S  S  H  H  H  H  H'),
+  14: row('S  S  S  S  S  H  H  H  H  H'),
+  15: row('S  S  S  S  S  H  H  H  R  R'),
+  16: row('S  S  S  S  S  H  H  R  R  R'),
+  17: row('S  S  S  S  S  S  S  S  S  Rs'),
+  18: ALL_STAND, 19: ALL_STAND, 20: ALL_STAND, 21: ALL_STAND,
 };
 
-const SPLIT_STRATEGY = {
-  'A,A': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'Y', '8': 'Y', '9': 'Y', '10': 'Y', 'A': 'Y' },
-  '2,2': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'Y', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' },
-  '3,3': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'Y', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' },
-  '4,4': { '2': 'N', '3': 'N', '4': 'N', '5': 'Y', '6': 'Y', '7': 'N', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' },
-  '5,5': { '2': 'N', '3': 'N', '4': 'N', '5': 'N', '6': 'N', '7': 'N', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' },
-  '6,6': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'N', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' },
-  '7,7': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'Y', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' },
-  '8,8': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'Y', '8': 'Y', '9': 'Y', '10': 'Y', 'A': 'Y' },
-  '9,9': { '2': 'Y', '3': 'Y', '4': 'Y', '5': 'Y', '6': 'Y', '7': 'N', '8': 'Y', '9': 'Y', '10': 'N', 'A': 'N' },
-  '10,10': { '2': 'N', '3': 'N', '4': 'N', '5': 'N', '6': 'N', '7': 'N', '8': 'N', '9': 'N', '10': 'N', 'A': 'N' }
+// Keyed by soft total (A,2 = 13 … A,9 = 20). Soft 12 only arises from A,A
+// when splitting isn't allowed.
+export const SOFT_TABLE = {
+  12: ALL_HIT,
+  13: row('H  H  H  D  D  H  H  H  H  H'),
+  14: row('H  H  H  D  D  H  H  H  H  H'),
+  15: row('H  H  D  D  D  H  H  H  H  H'),
+  16: row('H  H  D  D  D  H  H  H  H  H'),
+  17: row('H  D  D  D  D  H  H  H  H  H'),
+  18: row('Ds Ds Ds Ds Ds S  S  H  H  H'),
+  19: row('S  S  S  S  Ds S  S  S  S  S'),
+  20: ALL_STAND, 21: ALL_STAND,
 };
 
-export const getBasicStrategyAction = (playerHand, dealerUpcard, canDoubleDown = true, canSurrender = true) => {
-  const handValue = calculateHandValue(playerHand);
-  const { value, soft } = handValue;
-
-  if (playerHand.length === 2 && playerHand[0].rank === playerHand[1].rank) {
-    const pairKey = `${playerHand[0].rank},${playerHand[1].rank}`;
-    const splitDecision = SPLIT_STRATEGY[pairKey]?.[dealerUpcard.rank];
-    if (splitDecision === 'Y') {
-      return 'split';
-    }
-  }
-
-  let strategy = soft && value <= 21 ? SOFT_STRATEGY : HARD_STRATEGY;
-  let action = strategy[value.toString()]?.[dealerUpcard.rank] || 'S';
-
-  if (action === 'D' && !canDoubleDown) {
-    action = value <= 11 ? 'H' : 'S';
-  }
-
-  if (action === 'R' && !canSurrender) {
-    action = 'H';
-  }
-
-  switch (action) {
-    case 'H': return 'hit';
-    case 'S': return 'stand';
-    case 'D': return 'double';
-    case 'R': return 'surrender';
-    default: return 'stand';
-  }
+// Keyed by the paired rank. '-' means "don't split"; fall through to the
+// hard/soft total.
+export const PAIR_TABLE = {
+  A: row('P  P  P  P  P  P  P  P  P  P'),
+  10: row('-  -  -  -  -  -  -  -  -  -'),
+  9: row('P  P  P  P  P  -  P  P  -  -'),
+  8: row('P  P  P  P  P  P  P  P  P  Rp'),
+  7: row('P  P  P  P  P  P  -  -  -  -'),
+  6: row('P  P  P  P  P  -  -  -  -  -'),
+  5: row('-  -  -  -  -  -  -  -  -  -'),
+  4: row('-  -  -  P  P  -  -  -  -  -'),
+  3: row('P  P  P  P  P  P  -  -  -  -'),
+  2: row('P  P  P  P  P  P  -  -  -  -'),
 };
+
+export const normalizeRank = (rank) => (['J', 'Q', 'K'].includes(rank) ? '10' : rank);
 
 export const calculateHandValue = (hand) => {
   let value = 0;
   let aces = 0;
 
   for (const card of hand) {
-    if (card.rank === 'A') {
+    const rank = normalizeRank(card.rank);
+    if (rank === 'A') {
       aces++;
       value += 11;
-    } else if (['J', 'Q', 'K'].includes(card.rank)) {
-      value += 10;
     } else {
-      value += parseInt(card.rank);
+      value += Number(rank);
     }
   }
 
@@ -95,49 +96,155 @@ export const calculateHandValue = (hand) => {
     aces--;
   }
 
-  return { value, soft: aces > 0 && value <= 21 };
+  return { value, soft: aces > 0 };
+};
+
+export const isPairHand = (hand) =>
+  hand.length === 2 && normalizeRank(hand[0].rank) === normalizeRank(hand[1].rank);
+
+/**
+ * Find the chart cell that decides this hand.
+ * Returns { table: 'pair' | 'soft' | 'hard', row, upcard, code }.
+ */
+export const getStrategyCell = (playerHand, dealerUpcard, { allowSplit = true } = {}) => {
+  const upcard = normalizeRank(dealerUpcard.rank);
+
+  if (allowSplit && isPairHand(playerHand)) {
+    const pairRank = normalizeRank(playerHand[0].rank);
+    const code = PAIR_TABLE[pairRank][upcard];
+    if (code !== '-') {
+      return { table: 'pair', row: pairRank, upcard, code };
+    }
+  }
+
+  const { value, soft } = calculateHandValue(playerHand);
+  if (soft && SOFT_TABLE[value]) {
+    return { table: 'soft', row: value, upcard, code: SOFT_TABLE[value][upcard] };
+  }
+  const hardRow = Math.min(Math.max(value, 4), 21);
+  return { table: 'hard', row: hardRow, upcard, code: HARD_TABLE[hardRow][upcard] };
+};
+
+/** Turn a chart code into a concrete action given what the table allows. */
+export const resolveCode = (code, { canDouble = true, canSurrender = true } = {}) => {
+  switch (code) {
+    case 'H': return 'hit';
+    case 'S': return 'stand';
+    case 'D': return canDouble ? 'double' : 'hit';
+    case 'Ds': return canDouble ? 'double' : 'stand';
+    case 'R': return canSurrender ? 'surrender' : 'hit';
+    case 'Rs': return canSurrender ? 'surrender' : 'stand';
+    case 'P': return 'split';
+    case 'Rp': return canSurrender ? 'surrender' : 'split';
+    default: return 'stand';
+  }
+};
+
+export const getBasicStrategyAction = (
+  playerHand,
+  dealerUpcard,
+  canDoubleDown = true,
+  canSurrender = true,
+  canSplit = true,
+) => {
+  const firstTwo = playerHand.length === 2;
+  const cell = getStrategyCell(playerHand, dealerUpcard, { allowSplit: canSplit && firstTwo });
+  return resolveCode(cell.code, {
+    canDouble: canDoubleDown && firstTwo,
+    canSurrender: canSurrender && firstTwo,
+  });
+};
+
+const WEAK_UPCARDS = ['2', '3', '4', '5', '6'];
+
+/** Plain-English reason for the chart decision in this cell. */
+export const explainCell = ({ table, row, upcard, code }) => {
+  const weak = WEAK_UPCARDS.includes(upcard);
+  const up = upcard === 'A' ? 'an Ace' : upcard === '8' ? 'an 8' : `a ${upcard}`;
+
+  if (table === 'pair') {
+    if (row === 'A') return 'Always split Aces: two hands starting at 11 beat one soft 12.';
+    if (row === '8' && code === 'Rp') return 'Against an Ace, 8,8 does so badly that giving up half your bet is cheaper; split if surrender isn’t offered.';
+    if (row === '8') return 'Always split 8s: 16 is the worst total, while each 8 is a decent start.';
+    if (row === '9') return `9,9 makes 18, but splitting against ${up} turns one modest hand into two good ones.`;
+    return `The dealer shows ${up}${weak ? ', a bust card' : ''}. Splitting ${row}s (with double-after-split) wins more than playing ${Number(row) * 2}.`;
+  }
+
+  if (code === 'R' || code === 'Rs') {
+    return `Hard ${row} against ${up} loses more than half the time even with perfect play, so surrendering half the bet saves money.`;
+  }
+
+  if (table === 'soft') {
+    const label = `Soft ${row} (A,${row - 11})`;
+    if (code === 'D' || code === 'Ds') {
+      return `${label} can't bust on one card, and a dealer showing ${up} busts often. Double to get more money out while they're weak.`;
+    }
+    if (row >= 19) return `${label} is already strong. Stand.`;
+    if (row === 18 && code === 'S') return 'Soft 18 is a winning total against a 7 or 8, so stand.';
+    if (row === 18) return `Soft 18 is behind against ${up}. Hitting can't bust you and improves the hand.`;
+    return `${label} can't bust on one card. Hit to improve it.`;
+  }
+
+  // Hard totals
+  if (row <= 8) return `Hard ${row} can't bust. Always hit.`;
+  if (code === 'D') {
+    return row === 11
+      ? 'With 11, a ten-value card gives you 21. Double against every upcard (H17 rules).'
+      : `Hard ${row} against ${up}: you're the favorite, so double to get more money on a winning spot.`;
+  }
+  if (row >= 17) return `Hard ${row} is strong enough; hitting risks busting for little gain.`;
+  if (row >= 12 && code === 'S') {
+    return `The dealer shows ${up}, a bust card: they must hit to 17 and bust often. Don't risk busting yourself.`;
+  }
+  if (row >= 12) {
+    return weak
+      ? `Even against ${up}, hard 12 only busts on a 10-value card. Hitting wins slightly more here.`
+      : `A dealer showing ${up} will usually make 17 or more, so ${row} loses if you stand. Hit despite the bust risk.`;
+  }
+  return `Hard ${row} can't bust. Hit to build a better hand.`;
+};
+
+// Hi-Lo index plays (the most valuable of the "Illustrious 18"). `pair: true`
+// means the hand must be a pair of tens. `direction` says which side of the
+// index the true count must be on for the play to apply.
+export const DEVIATIONS = [
+  { total: 16, upcard: '10', index: 0, direction: 'atOrAbove', action: 'stand' },
+  { total: 15, upcard: '10', index: 4, direction: 'atOrAbove', action: 'stand' },
+  { total: 13, upcard: '2', index: -1, direction: 'atOrBelow', action: 'hit' },
+  { total: 13, upcard: '3', index: -2, direction: 'atOrBelow', action: 'hit' },
+  { total: 12, upcard: '2', index: 3, direction: 'atOrAbove', action: 'stand' },
+  { total: 12, upcard: '3', index: 2, direction: 'atOrAbove', action: 'stand' },
+  { total: 12, upcard: '4', index: 0, direction: 'below', action: 'hit' },
+  { total: 10, upcard: '10', index: 4, direction: 'atOrAbove', action: 'double' },
+  { total: 10, upcard: 'A', index: 3, direction: 'atOrAbove', action: 'double' },
+  { total: 20, pair: true, upcard: '5', index: 5, direction: 'atOrAbove', action: 'split' },
+  { total: 20, pair: true, upcard: '6', index: 4, direction: 'atOrAbove', action: 'split' },
+];
+
+const deviationApplies = (d, trueCount) => {
+  if (d.direction === 'atOrAbove') return trueCount >= d.index;
+  if (d.direction === 'atOrBelow') return trueCount <= d.index;
+  return trueCount < d.index;
+};
+
+export const describeDeviation = (d) => {
+  const hand = d.pair ? '10,10' : `Hard ${d.total}`;
+  const sign = (n) => (n > 0 ? `+${n}` : String(n));
+  const when =
+    d.direction === 'atOrAbove' ? `TC ≥ ${sign(d.index)}`
+      : d.direction === 'atOrBelow' ? `TC ≤ ${sign(d.index)}`
+        : `TC < ${sign(d.index)}`;
+  const action = d.action[0].toUpperCase() + d.action.slice(1);
+  return { hand, upcard: d.upcard, when, action };
 };
 
 export const getDeviationAction = (playerHand, dealerUpcard, trueCount) => {
-  const handValue = calculateHandValue(playerHand);
-  const { value, soft } = handValue;
+  const { value } = calculateHandValue(playerHand);
+  const up = normalizeRank(dealerUpcard.rank);
+  const tenPair = isPairHand(playerHand) && normalizeRank(playerHand[0].rank) === '10';
 
-  if (value === 16 && dealerUpcard.rank === '10' && trueCount >= 0) {
-    return 'stand';
-  }
-  if (value === 15 && dealerUpcard.rank === '10' && trueCount >= 4) {
-    return 'stand';
-  }
-  if (value === 13 && dealerUpcard.rank === '2' && trueCount <= -1) {
-    return 'hit';
-  }
-  if (value === 13 && dealerUpcard.rank === '3' && trueCount <= -2) {
-    return 'hit';
-  }
-  if (value === 12 && dealerUpcard.rank === '2' && trueCount >= 3) {
-    return 'stand';
-  }
-  if (value === 12 && dealerUpcard.rank === '3' && trueCount >= 2) {
-    return 'stand';
-  }
-  if (value === 12 && dealerUpcard.rank === '4' && trueCount <= 0) {
-    return 'hit';
-  }
-  if (value === 10 && dealerUpcard.rank === '10' && trueCount >= 4) {
-    return 'double';
-  }
-  if (value === 10 && dealerUpcard.rank === 'A' && trueCount >= 3) {
-    return 'double';
-  }
-
-  if (playerHand.length === 2 && playerHand[0].rank === '10' && playerHand[1].rank === '10') {
-    if (dealerUpcard.rank === '5' && trueCount >= 5) {
-      return 'split';
-    }
-    if (dealerUpcard.rank === '6' && trueCount >= 4) {
-      return 'split';
-    }
-  }
-
-  return getBasicStrategyAction(playerHand, dealerUpcard);
+  const play = DEVIATIONS.find(
+    (d) => d.upcard === up && d.total === value && (!d.pair || tenPair) && deviationApplies(d, trueCount),
+  );
+  return play ? play.action : getBasicStrategyAction(playerHand, dealerUpcard);
 };

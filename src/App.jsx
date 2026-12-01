@@ -4,9 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Toaster } from '@/components/ui/sonner';
-import { toast } from 'sonner';
 
 import GameSimulator from './pages/GameSimulator';
 import CardCountingTrainer from './pages/CardCountingTrainer';
@@ -24,12 +22,23 @@ import {
   Settings,
   Moon,
   Sun,
-  FileText
+  FileText,
+  Github
 } from 'lucide-react';
+
+const REPO_URL = 'https://github.com/sirDevelop/blackjack-trainer';
 
 function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState('game');
+  // Set when a chart cell is clicked; the drill picks it up on mount.
+  const [focusRequest, setFocusRequest] = useState(null);
+
+  const practiceHand = (table, row, upcard) => {
+    setFocusRequest({ table, row, upcard, id: Date.now() });
+    setActiveTab('strategy');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [settings, setSettings] = useState({
     numberOfDecks: 6,
     minBet: 10,
@@ -66,13 +75,16 @@ function App() {
             </div>
 
             <div className="flex items-center gap-4">
-              <Badge variant="outline" className="hidden sm:block">
-                v1.0.0
-              </Badge>
+              <Button variant="ghost" size="icon" asChild>
+                <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Source code on GitHub">
+                  <Github className="w-5 h-5" />
+                </a>
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={toggleDarkMode}
+                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               >
                 {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
               </Button>
@@ -119,7 +131,10 @@ function App() {
           </TabsContent>
 
           <TabsContent value="strategy" className="space-y-6">
-            <BasicStrategyTrainer settings={settings} />
+            <BasicStrategyTrainer
+              focusRequest={focusRequest}
+              onFocusHandled={() => setFocusRequest(null)}
+            />
           </TabsContent>
 
           <TabsContent value="deviations" className="space-y-6">
@@ -131,7 +146,7 @@ function App() {
           </TabsContent>
 
           <TabsContent value="charts" className="space-y-6">
-            <StrategyCharts />
+            <StrategyCharts onPracticeHand={practiceHand} />
           </TabsContent>
         </Tabs>
 
@@ -183,15 +198,12 @@ function App() {
         <div className="container mx-auto px-4 py-6">
           <div className="flex justify-between items-center text-sm text-gray-500 dark:text-gray-400">
             <div>
-              © 2024 Blackjack Card Counting Trainer. For educational purposes only.
+              © 2026 Blackjack Trainer. For education only; not gambling advice.
             </div>
             <div className="flex gap-4">
-              <button
-                onClick={() => toast.info('Remember to gamble responsibly!')}
-                className="hover:text-gray-700 dark:hover:text-gray-300"
-              >
-                Responsible Gaming
-              </button>
+              <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-gray-700 dark:hover:text-gray-300">
+                Source on GitHub
+              </a>
             </div>
           </div>
         </div>

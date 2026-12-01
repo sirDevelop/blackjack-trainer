@@ -2,8 +2,9 @@
 
 ```
 blackjack-trainer/
+├── .github/workflows/deploy.yml # Lint, test, build, deploy to GitHub Pages
 ├── public/                     # Static assets
-│   └── vite.svg               # Default Vite icon
+│   └── favicon.svg
 │
 ├── src/                       # Source code
 │   ├── components/            # Reusable React components
@@ -44,7 +45,9 @@ blackjack-trainer/
 │   │   └── GameSimulator.jsx        # Main game simulator page
 │   │
 │   ├── utils/                        # Game logic utilities
-│   │   ├── basicStrategy.js         # Basic strategy tables and logic
+│   │   ├── basicStrategy.js         # Strategy tables, explanations, deviations (source of truth)
+│   │   ├── drill.js                 # Chart rows, hand generation, spaced repetition
+│   │   ├── *.test.js                # Vitest unit tests
 │   │   ├── constants.js             # Game constants and enums
 │   │   ├── deck.js                  # Card and deck classes
 │   │   └── gameLogic.js             # Core game logic functions

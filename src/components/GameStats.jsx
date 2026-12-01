@@ -11,7 +11,6 @@ const GameStats = ({ stats = {} }) => {
     handsLost = 0,
     handsPushed = 0,
     totalBet = 0,
-    totalWinnings = 0,
     correctStrategies = 0,
     incorrectStrategies = 0,
     correctDeviations = 0,

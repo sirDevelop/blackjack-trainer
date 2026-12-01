@@ -1,12 +1,70 @@
-# React + Vite
+# Blackjack Trainer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[![CI and deploy](https://github.com/sirDevelop/blackjack-trainer/actions/workflows/deploy.yml/badge.svg)](https://github.com/sirDevelop/blackjack-trainer/actions/workflows/deploy.yml)
 
-Currently, two official plugins are available:
+**Live:** https://sirdevelop.github.io/blackjack-trainer/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+A browser trainer for blackjack basic strategy, Hi-Lo card counting, count-based
+deviations and bet sizing. Built with React 19, Vite, Tailwind and shadcn/ui.
 
-## Expanding the ESLint configuration
+## What makes it different
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Most free trainers tell you *that* you were wrong. This one is built to make the
+chart stick:
+
+- **Every answer is explained.** Feedback shows the reason for the correct play
+  ("the dealer shows a 5, a bust card…") and the chart row with the deciding
+  cell highlighted.
+- **Missed hands come back.** A small Leitner-style spaced-repetition scheduler
+  re-deals each missed hand 3, then 8, then 20 hands later, and drops it back to
+  the start on another miss.
+- **See where you miss.** A heatmap over the strategy chart shows your misses;
+  click any cell (or any cell on the reference charts) to drill that hand
+  against every upcard.
+- **Only legal moves.** Split is disabled unless you hold a pair; keyboard
+  shortcuts (H · S · D · P · R, Enter for next) keep the drill fast.
+
+## One source of truth
+
+`src/utils/basicStrategy.js` holds the strategy tables (6 decks, dealer hits
+soft 17, double after split, late surrender) using standard chart codes
+(`D` = double else hit, `Ds` = double else stand, `Rp` = surrender else split…).
+The drill, the in-game hints, the printable charts and the deviation table are
+all generated from those tables and the `DEVIATIONS` list, so they can't drift
+apart.
+
+## Tests
+
+```bash
+npm test
+```
+
+Vitest covers the strategy engine (including regressions for face-card upcards
+and the double/surrender fallbacks), Hi-Lo counting, dealer rules and payouts.
+A seeded property test checks that for **every** chart cell the drill's hand
+generator deals a hand that maps back to that exact cell.
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run lint
+npm run build
+```
+
+Every push to `master` runs lint, tests and the build in GitHub Actions, then
+deploys `dist/` to GitHub Pages.
+
+## Modules
+
+| Tab | What you practice |
+|---|---|
+| Game | Full hands at a table with live strategy, deviation and bet-size hints |
+| Counting | Hi-Lo running count on a dealt stream of cards |
+| Strategy | Basic strategy drill with explanations, review and heatmap |
+| Deviations | Index plays at a given true count |
+| Betting | Bet ramps by true count, with Kelly sizing |
+| Charts | Printable strategy and deviation charts; click a cell to drill it |
+
+For education only. This is not gambling advice.

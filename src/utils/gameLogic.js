@@ -40,7 +40,7 @@ export const canSplit = (hand, hasSplit = false) => {
   return !hasSplit && isPair(hand);
 };
 
-export const canSurrender = (hand, dealerUpcard) => {
+export const canSurrender = (hand) => {
   return hand.length === 2;
 };
 
@@ -64,7 +64,7 @@ export const determineWinner = (playerHand, dealerHand) => {
   return 'push';
 };
 
-export const calculatePayout = (result, bet, hasInsurance = false) => {
+export const calculatePayout = (result, bet) => {
   switch (result) {
     case 'blackjack':
       return bet * 1.5;

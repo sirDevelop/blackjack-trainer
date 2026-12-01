@@ -58,17 +58,6 @@ const DeviationTrainer = ({
 
   const activeDeviations = getActiveDeviations();
 
-  const getDeviationInfo = () => {
-    if (!playerHand || playerHand.length < 2 || !dealerUpcard) {
-      return null;
-    }
-
-    const deviationAction = getDeviationAction(playerHand, dealerUpcard, trueCount);
-    return deviationAction;
-  };
-
-  const deviationAction = getDeviationInfo();
-
   return (
     <Card className="w-full">
       <CardContent className="pt-6">
