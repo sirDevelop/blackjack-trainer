@@ -12,6 +12,7 @@ import BasicStrategyTrainer from './pages/BasicStrategyTrainer';
 import DeviationPractice from './pages/DeviationPractice';
 import BetSizingPractice from './pages/BetSizingPractice';
 import StrategyCharts from './pages/StrategyCharts';
+import Home from './pages/Home';
 
 import {
   Dices,
@@ -23,16 +24,22 @@ import {
   Moon,
   Sun,
   FileText,
-  Github
+  Github,
+  Home as HomeIcon
 } from 'lucide-react';
 
 const REPO_URL = 'https://github.com/sirDevelop/blackjack-trainer';
 
 function App() {
   const [darkMode, setDarkMode] = useState(false);
-  const [activeTab, setActiveTab] = useState('game');
+  const [activeTab, setActiveTab] = useState('home');
   // Set when a chart cell is clicked; the drill picks it up on mount.
   const [focusRequest, setFocusRequest] = useState(null);
+
+  const navigate = (tab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const practiceHand = (table, row, upcard) => {
     setFocusRequest({ table, row, upcard, id: Date.now() });
@@ -62,7 +69,12 @@ function App() {
       <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
         <div className="container mx-auto px-4 py-4">
           <div className="flex justify-between items-center">
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="flex items-center gap-3 text-left rounded-md focus-visible:outline-2 focus-visible:outline-green-600"
+              aria-label="Blackjack Card Counting Trainer: home"
+            >
               <Dices className="w-8 h-8 text-green-600 dark:text-green-400" />
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -72,7 +84,7 @@ function App() {
                   Master Basic Strategy & Card Counting
                 </p>
               </div>
-            </div>
+            </button>
 
             <div className="flex items-center gap-4">
               <Button variant="ghost" size="icon" asChild>
@@ -95,7 +107,11 @@ function App() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-6">
+          <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7 mb-6">
+            <TabsTrigger value="home" className="flex items-center gap-2" aria-label="Home">
+              <HomeIcon className="w-4 h-4" />
+              <span className="hidden sm:inline">Home</span>
+            </TabsTrigger>
             <TabsTrigger value="game" className="flex items-center gap-2">
               <Dices className="w-4 h-4" />
               <span className="hidden sm:inline">Game</span>
@@ -121,6 +137,10 @@ function App() {
               <span className="hidden sm:inline">Charts</span>
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="home">
+            <Home onNavigate={navigate} />
+          </TabsContent>
 
           <TabsContent value="game" className="space-y-6">
             <GameSimulator settings={settings} />
@@ -150,6 +170,7 @@ function App() {
           </TabsContent>
         </Tabs>
 
+        {activeTab !== 'home' && (
         <Card className="mt-8">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -192,6 +213,7 @@ function App() {
             </div>
           </CardContent>
         </Card>
+        )}
       </main>
 
       <footer className="mt-16 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
