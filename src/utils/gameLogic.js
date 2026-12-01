@@ -102,11 +102,22 @@ export const calculateKellyCriterion = (trueCount, bankroll, minBet, maxBet) => 
   return Math.max(minBet, Math.min(maxBet, optimalBet));
 };
 
+// One bet ramp for the whole app: the table minimum while the house has the
+// edge (true count +1 or less), then a 1–8 unit spread as the count rises.
+export const BET_RAMP = [
+  { label: 'TC ≤ +1', units: 1 },
+  { label: 'TC +2', units: 2 },
+  { label: 'TC +3', units: 4 },
+  { label: 'TC +4', units: 6 },
+  { label: 'TC ≥ +5', units: 8 },
+];
+
+export const getBetUnits = (trueCount) => {
+  if (trueCount <= 1) return 1;
+  return BET_RAMP[Math.min(trueCount, 5) - 1].units;
+};
+
 export const getRecommendedBet = (trueCount, unitSize, minBet, maxBet) => {
-  if (trueCount <= 0) return minBet;
-
-  const betSpread = Math.min(12, Math.max(1, trueCount));
-  const recommendedBet = unitSize * betSpread;
-
-  return Math.min(maxBet, Math.max(minBet, recommendedBet));
+  if (trueCount <= 1) return minBet;
+  return Math.min(maxBet, Math.max(minBet, unitSize * getBetUnits(trueCount)));
 };

@@ -73,3 +73,12 @@ describe('Hi-Lo counting', () => {
     expect(getTrueCount(5, 0)).toBe(0);
   });
 });
+
+describe('bet ramp', () => {
+  it('bets the minimum at +1 or less and spreads 2/4/6/8 units above', async () => {
+    const { getRecommendedBet } = await import('./gameLogic');
+    expect([-3, 0, 1].map((tc) => getRecommendedBet(tc, 10, 10, 1000))).toEqual([10, 10, 10]);
+    expect([2, 3, 4, 5, 9].map((tc) => getRecommendedBet(tc, 10, 10, 1000))).toEqual([20, 40, 60, 80, 80]);
+    expect(getRecommendedBet(5, 10, 10, 50)).toBe(50);
+  });
+});

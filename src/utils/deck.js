@@ -71,6 +71,13 @@ export class Deck {
     return cardsDealt / totalCards >= this.penetration;
   }
 
+  /** Deal cards face down to nobody, e.g. to start a demo mid-shoe. */
+  burn(count) {
+    for (let i = 0; i < count && this.cards.length > 0; i++) {
+      this.dealtCards.push(this.cards.pop());
+    }
+  }
+
   getCardsRemaining() {
     return this.cards.length;
   }

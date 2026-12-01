@@ -11,13 +11,15 @@ import { Separator } from '@/components/ui/separator';
 import { GAME_STATES } from '@/utils/constants';
 import { getBasicStrategyAction, getDeviationAction, formatCount } from '@/utils/basicStrategy';
 import { ACTION_LABELS, gradeBet, gradeInsurance, gradePlay } from '@/utils/coach';
-import { Lightbulb } from 'lucide-react';
+import { DEMO_ROUNDS } from '@/utils/demo';
+import { Lightbulb, PlayCircle } from 'lucide-react';
 
 const KEY_ACTIONS = { h: 'hit', s: 'stand', d: 'double', p: 'split', r: 'surrender' };
 
-const GameSimulator = ({ settings, onSettingsChange }) => {
-  const game = useBlackjackGame(settings.numberOfDecks, settings.startingBalance);
-  const [showCounts, setShowCounts] = useState(settings.showCounts);
+const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
+  const game = useBlackjackGame(settings.numberOfDecks, settings.startingBalance, demo ? DEMO_ROUNDS : null);
+  const [showCounts, setShowCounts] = useState(settings.showCounts || demo);
+  const demoRound = demo ? DEMO_ROUNDS[game.scriptIndex] : null;
   const [log, setLog] = useState([]); // every graded decision this session
   const [roundLog, setRoundLog] = useState([]); // graded decisions this hand
   const tableRef = useRef(null);
@@ -41,7 +43,7 @@ const GameSimulator = ({ settings, onSettingsChange }) => {
 
   const handleBet = (amount) => {
     setRoundLog([]);
-    if (useCount) record(gradeBet({ bet: amount, minBet: settings.minBet, trueCount: game.trueCount }));
+    if (useCount) record(gradeBet({ bet: amount, minBet: settings.minBet, maxBet: settings.maxBet, trueCount: game.trueCount }));
     game.placeBet(amount);
   };
 
@@ -157,6 +159,26 @@ const GameSimulator = ({ settings, onSettingsChange }) => {
               </dl>
             </div>
 
+            {demoRound && (
+              <section
+                aria-label="Demo guide"
+                className="mb-4 rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-100"
+              >
+                <div className="mb-1.5 flex items-center gap-2 font-semibold">
+                  <PlayCircle className="h-4 w-4" />
+                  Demo hand {game.scriptIndex + 1} of {DEMO_ROUNDS.length}: {demoRound.title}
+                </div>
+                <ol className="list-decimal space-y-0.5 pl-5">
+                  {demoRound.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                <p className="mt-1.5 text-xs text-violet-700 dark:text-violet-300">
+                  True count right now: <strong>{formatCount(game.trueCount)}</strong>
+                </p>
+              </section>
+            )}
+
             <Separator className="mb-2" />
 
             <div className="space-y-3">
@@ -239,7 +261,7 @@ const GameSimulator = ({ settings, onSettingsChange }) => {
             balance={game.balance}
             minBet={settings.minBet}
             maxBet={settings.maxBet}
-            unitSize={25}
+            unitSize={settings.minBet}
           />
         </div>
       </div>

@@ -40,6 +40,9 @@ const TABS = [
   { id: 'charts', label: 'Charts', icon: FileText },
 ];
 
+// ?demo=1 turns on a guided tour with set-up hands for showing the app.
+const DEMO = new URLSearchParams(window.location.search).has('demo');
+
 // The open tab lives in the URL hash (#game, #strategy, …) so links can point
 // at a tab and the back button works.
 const tabFromHash = () => {
@@ -145,6 +148,23 @@ function App() {
         </div>
       </header>
 
+      {DEMO && (
+        <div className="border-b border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/60">
+          <div className="container mx-auto flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm text-violet-950 dark:text-violet-100">
+            <span className="font-semibold">Demo tour</span>
+            <button type="button" onClick={() => practiceHand('hard', '12', '3')} className="underline underline-offset-2 hover:no-underline">
+              1. Strategy drill: try 12 vs 3
+            </button>
+            <button type="button" onClick={() => navigate('game')} className="underline underline-offset-2 hover:no-underline">
+              2. Game: three hands where the count changes the play
+            </button>
+            <a href={window.location.pathname} className="ml-auto text-violet-700 hover:underline dark:text-violet-300">
+              Exit demo
+            </a>
+          </div>
+        </div>
+      )}
+
       <main className="container mx-auto px-4 py-4 sm:py-8">
         <Tabs value={activeTab} onValueChange={selectTab} className="w-full">
           <div className="sticky top-0 z-20 -mx-4 mb-4 bg-green-50/95 px-4 py-2 backdrop-blur dark:bg-gray-900/95 sm:static sm:mx-0 sm:mb-6 sm:bg-transparent sm:p-0 sm:backdrop-blur-none sm:dark:bg-transparent">
@@ -168,6 +188,7 @@ function App() {
           <TabsContent value="game" className="space-y-6">
             <GameSimulator
               settings={settings}
+              demo={DEMO}
               onSettingsChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
             />
           </TabsContent>
@@ -206,7 +227,7 @@ function App() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-row-reverse items-center justify-end gap-3">
                 <Label htmlFor="show-counts">Show the real count at the table</Label>
                 <Switch
                   id="show-counts"
@@ -216,7 +237,7 @@ function App() {
                   }
                 />
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-row-reverse items-center justify-end gap-3">
                 <Label htmlFor="show-strategy">Show the right play before I act</Label>
                 <Switch
                   id="show-strategy"
@@ -226,7 +247,7 @@ function App() {
                   }
                 />
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-row-reverse items-center justify-end gap-3">
                 <Label htmlFor="enable-deviations">Grade using the count</Label>
                 <Switch
                   id="enable-deviations"

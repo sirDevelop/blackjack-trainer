@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { getRecommendedBet, calculateKellyCriterion } from '@/utils/gameLogic';
+import { BET_RAMP, getBetUnits, getRecommendedBet, calculateKellyCriterion } from '@/utils/gameLogic';
 import { DollarSign, TrendingUp, TrendingDown, Calculator } from 'lucide-react';
 
 const BetSizingTrainer = ({
@@ -51,10 +51,7 @@ const BetSizingTrainer = ({
     }
   };
 
-  const getBetSpread = () => {
-    if (trueCount <= 0) return 1;
-    return Math.min(12, Math.max(1, trueCount));
-  };
+  const getBetSpread = () => getBetUnits(trueCount);
 
   const handleBetSubmit = () => {
     const accuracy = checkBetAccuracy();
@@ -209,12 +206,11 @@ const BetSizingTrainer = ({
         <div className="mt-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
           <h4 className="text-sm font-medium mb-2">Bet Spread Guidelines:</h4>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div>TC ≤ 0: Minimum bet</div>
-            <div>TC +1: 2x unit</div>
-            <div>TC +2: 4x unit</div>
-            <div>TC +3: 8x unit</div>
-            <div>TC +4: 10x unit</div>
-            <div>TC ≥ +5: 12x unit</div>
+            {BET_RAMP.map((step) => (
+              <div key={step.label}>
+                {step.label}: {step.units === 1 ? 'minimum bet' : `${step.units} units`}
+              </div>
+            ))}
           </div>
         </div>
       </CardContent>

@@ -37,14 +37,40 @@ const makeState = (balance) => ({
 });
 
 const card = (c, visible = true) => ({ rank: c.rank, suit: c.suit, visible });
+const parseCard = (text) => ({ rank: text.slice(0, -1), suit: text.slice(-1), visible: true });
 const total = (hand) => calculateHandValue(hand).value;
 const isNatural = (hand, handCount) => handCount === 1 && hand.length === 2 && total(hand) === 21;
 
-export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
+/**
+ * @param script optional list of set-up rounds for demo mode. Each round:
+ *   { runningCount, decksRemaining, cards: ['6♠', 'K♥', '4♦', '7♣', …] }
+ *   Cards are dealt in order: player, dealer up, player, dealer hole, then
+ *   every later draw. After the last round the game continues with a fresh shoe.
+ */
+export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, script = null) => {
   const deckRef = useRef(null);
   if (!deckRef.current) deckRef.current = new Deck(numberOfDecks);
+  const queueRef = useRef([]); // scripted cards to deal before the shoe
+
+  // Set up the shoe for scripted round `index` (or a fresh shoe once the script is done).
+  const armRound = (index) => {
+    const deck = deckRef.current;
+    deck.reset();
+    const round = script?.[index];
+    if (!round) {
+      queueRef.current = [];
+      return { scriptIndex: index, runningCount: 0 };
+    }
+    deck.burn(Math.max(0, deck.getTotalCards() - Math.round(round.decksRemaining * 52)));
+    queueRef.current = round.cards.map(parseCard);
+    return { scriptIndex: index, runningCount: round.runningCount };
+  };
+
   const stateRef = useRef(null);
-  if (!stateRef.current) stateRef.current = makeState(startingBalance);
+  if (!stateRef.current) {
+    stateRef.current = makeState(startingBalance);
+    if (script) stateRef.current = { ...stateRef.current, ...armRound(0) };
+  }
   const [snapshot, setSnapshot] = useState(stateRef.current);
   const timers = useRef([]);
 
@@ -59,11 +85,17 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
   const draw = useCallback((visible = true) => {
     const deck = deckRef.current;
     let { runningCount } = stateRef.current;
-    if (deck.getCardsRemaining() === 0) {
-      deck.reset();
-      runningCount = 0;
+    let c;
+    if (queueRef.current.length > 0) {
+      c = { ...queueRef.current.shift(), visible };
+      deck.burn(1); // keep decks-remaining (and so the true count) consistent
+    } else {
+      if (deck.getCardsRemaining() === 0) {
+        deck.reset();
+        runningCount = 0;
+      }
+      c = card(deck.draw(), visible);
     }
-    const c = card(deck.draw(), visible);
     if (visible) runningCount += COUNTING_VALUES[c.rank];
     stateRef.current = { ...stateRef.current, runningCount };
     return c;
@@ -135,7 +167,11 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
     if (net > 0) message = `You win $${net}`;
     else if (net < 0) message = `You lose $${-net}`;
     else message = s.playerHands.length > 1 ? 'You break even' : 'Push: your bet is returned';
-    if (dealerNatural) message = `Dealer has blackjack. ${message}`;
+    if (dealerNatural && s.insuranceBet > 0) {
+      message = `Dealer has blackjack. Insurance paid 2:1. ${net === 0 ? 'It covered your bet: you break even' : message}`;
+    } else if (dealerNatural) {
+      message = `Dealer has blackjack. ${message}`;
+    }
 
     commit({ phase: GAME_STATES.GAME_OVER, handResults, balance, session, message });
   }, [commit]);
@@ -204,7 +240,7 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
       commit({ message: 'Bet must be more than $0 and no more than your balance' });
       return false;
     }
-    if (deckRef.current.needsReshuffle()) {
+    if (queueRef.current.length === 0 && deckRef.current.needsReshuffle()) {
       deckRef.current.reset();
       stateRef.current = { ...stateRef.current, runningCount: 0 };
     }
@@ -316,13 +352,18 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
     timers.current = [];
     const s = stateRef.current;
     let shuffled = false;
-    let { runningCount } = s;
-    if (deckRef.current.needsReshuffle()) {
+    let { runningCount, scriptIndex } = s;
+    queueRef.current = [];
+    if (script && scriptIndex < script.length) {
+      ({ runningCount, scriptIndex } = armRound(scriptIndex + 1));
+      shuffled = scriptIndex === script.length;
+    } else if (deckRef.current.needsReshuffle()) {
       deckRef.current.reset();
       runningCount = 0;
       shuffled = true;
     }
     commit({
+      scriptIndex,
       phase: GAME_STATES.BETTING,
       playerHands: [[]],
       bets: [0],
@@ -334,6 +375,8 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
       runningCount,
       message: shuffled ? 'New shoe shuffled: the count starts again at 0' : '',
     });
+    // armRound only depends on the script, which is fixed for the game's lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [commit]);
 
   const s = snapshot;
@@ -356,6 +399,7 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
     decksRemaining: deck.getDecksRemaining(),
     message: s.message,
     results: s.handResults,
+    scriptIndex: s.scriptIndex ?? null,
     session: s.session,
     placeBet,
     decideInsurance,

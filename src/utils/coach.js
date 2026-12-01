@@ -12,6 +12,7 @@ import {
   getStrategyCell,
   normalizeRank,
 } from './basicStrategy';
+import { getRecommendedBet } from './gameLogic';
 
 export const ACTION_LABELS = {
   hit: 'Hit',
@@ -144,12 +145,12 @@ export const gradeInsurance = ({ took, trueCount, useCount = true }) => {
 };
 
 /**
- * Grade the bet size against a simple Hi-Lo ramp: bet the table minimum at a
- * true count of +1 or less and raise it (about one unit per true count) above.
+ * Grade the bet size against the app's bet ramp (one unit = the table
+ * minimum): bet the minimum at a true count of +1 or less, more above it.
  */
-export const gradeBet = ({ bet, minBet, trueCount }) => {
+export const gradeBet = ({ bet, minBet, trueCount, maxBet = Infinity }) => {
   const tc = formatCount(trueCount);
-  const suggested = trueCount >= 2 ? minBet * Math.min(8, trueCount) : minBet;
+  const suggested = getRecommendedBet(trueCount, minBet, minBet, maxBet);
   let correct;
   let title;
   let reason;
@@ -163,8 +164,8 @@ export const gradeBet = ({ bet, minBet, trueCount }) => {
     correct = bet > minBet;
     title = correct ? 'Good bet: raised with the count' : 'Raise your bet: the count is in your favor';
     reason = correct
-      ? `At true count ${tc} you have the edge, so a bigger bet is right (a simple ramp suggests about $${suggested}).`
-      : `At true count ${tc} you have the edge. A simple ramp suggests about $${suggested} instead of the minimum.`;
+      ? `At true count ${tc} you have the edge, so a bigger bet is right (the bet ramp suggests $${suggested}).`
+      : `At true count ${tc} you have the edge. The bet ramp suggests $${suggested} instead of the minimum.`;
   }
   return { kind: 'bet', correct, action: 'bet', title, reason, situation: `Bet $${bet}`, trueCount };
 };

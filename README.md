@@ -3,6 +3,12 @@
 [![CI and deploy](https://github.com/sirDevelop/blackjack-trainer/actions/workflows/deploy.yml/badge.svg)](https://github.com/sirDevelop/blackjack-trainer/actions/workflows/deploy.yml)
 
 **Live:** https://sirdevelop.github.io/blackjack-trainer/
+**Guided demo:** https://sirdevelop.github.io/blackjack-trainer/?demo=1#game
+(three set-up hands where the count changes the right play, so you can see it in under a minute)
+
+![The in-game coach catching a count-based play: basic strategy says hit 10 vs K, but at true count +4 the count says double](docs/screenshot-game.png)
+
+![The strategy drill explaining a missed hand, with the chart row highlighted and a heatmap of misses](docs/screenshot-strategy.png)
 
 A browser trainer for blackjack basic strategy, Hi-Lo card counting, count-based
 deviations and bet sizing. Built with React 19, Vite, Tailwind and shadcn/ui.
