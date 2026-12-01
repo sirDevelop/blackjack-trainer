@@ -38,12 +38,12 @@ const StrategyCharts = ({ onPracticeHand }) => {
         </CardTitle>
         <p className="text-sm text-gray-500 dark:text-gray-400">{RULES_LABEL}</p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-3 sm:px-6">
         <Tabs value={selectedChart} onValueChange={setSelectedChart}>
-          <TabsList className="mb-4 grid w-full grid-cols-3 print:hidden">
-            <TabsTrigger value="basic">Basic strategy</TabsTrigger>
-            <TabsTrigger value="deviations">Count deviations</TabsTrigger>
-            <TabsTrigger value="rules">How to read</TabsTrigger>
+          <TabsList className="mb-4 grid h-auto w-full grid-cols-3 print:hidden">
+            <TabsTrigger value="basic" className="whitespace-normal py-1.5">Basic strategy</TabsTrigger>
+            <TabsTrigger value="deviations" className="whitespace-normal py-1.5">Deviations</TabsTrigger>
+            <TabsTrigger value="rules" className="whitespace-normal py-1.5">How to read</TabsTrigger>
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6">

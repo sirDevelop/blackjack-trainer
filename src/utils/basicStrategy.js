@@ -192,7 +192,7 @@ export const explainCell = ({ table, row, upcard, code }) => {
       ? 'With 11, a ten-value card gives you 21. Double against every upcard (H17 rules).'
       : `Hard ${row} against ${up}: you're the favorite, so double to get more money on a winning spot.`;
   }
-  if (row >= 17) return `Hard ${row} is strong enough; hitting risks busting for little gain.`;
+  if (row >= 17) return `Hard ${row} is a strong total. Stand and keep it; any other play risks it for little gain.`;
   if (row >= 12 && code === 'S') {
     return `The dealer shows ${up}, a bust card: they must hit to 17 and bust often. Don't risk busting yourself.`;
   }
@@ -206,10 +206,12 @@ export const explainCell = ({ table, row, upcard, code }) => {
 
 // Hi-Lo index plays (the most valuable of the "Illustrious 18"). `pair: true`
 // means the hand must be a pair of tens. `direction` says which side of the
-// index the true count must be on for the play to apply.
+// index the true count must be on for the play to apply. `unlessSurrender`
+// marks plays that only apply when late surrender isn't available (with
+// surrender, surrendering 15/16 against a 10 is better than standing).
 export const DEVIATIONS = [
-  { total: 16, upcard: '10', index: 0, direction: 'atOrAbove', action: 'stand' },
-  { total: 15, upcard: '10', index: 4, direction: 'atOrAbove', action: 'stand' },
+  { total: 16, upcard: '10', index: 0, direction: 'atOrAbove', action: 'stand', unlessSurrender: true },
+  { total: 15, upcard: '10', index: 4, direction: 'atOrAbove', action: 'stand', unlessSurrender: true },
   { total: 13, upcard: '2', index: -1, direction: 'atOrBelow', action: 'hit' },
   { total: 13, upcard: '3', index: -2, direction: 'atOrBelow', action: 'hit' },
   { total: 12, upcard: '2', index: 3, direction: 'atOrAbove', action: 'stand' },
@@ -221,30 +223,57 @@ export const DEVIATIONS = [
   { total: 20, pair: true, upcard: '6', index: 4, direction: 'atOrAbove', action: 'split' },
 ];
 
-const deviationApplies = (d, trueCount) => {
+/** Take insurance when the Hi-Lo true count is at least this. */
+export const INSURANCE_INDEX = 3;
+
+export const deviationApplies = (d, trueCount) => {
   if (d.direction === 'atOrAbove') return trueCount >= d.index;
   if (d.direction === 'atOrBelow') return trueCount <= d.index;
   return trueCount < d.index;
 };
 
+export const formatCount = (n) => (n > 0 ? `+${n}` : String(n));
+
 export const describeDeviation = (d) => {
-  const hand = d.pair ? '10,10' : `Hard ${d.total}`;
-  const sign = (n) => (n > 0 ? `+${n}` : String(n));
+  const hand = d.pair ? '10,10' : `Hard ${d.total}${d.unlessSurrender ? ' (no surrender)' : ''}`;
   const when =
-    d.direction === 'atOrAbove' ? `TC ≥ ${sign(d.index)}`
-      : d.direction === 'atOrBelow' ? `TC ≤ ${sign(d.index)}`
-        : `TC < ${sign(d.index)}`;
+    d.direction === 'atOrAbove' ? `TC ≥ ${formatCount(d.index)}`
+      : d.direction === 'atOrBelow' ? `TC ≤ ${formatCount(d.index)}`
+        : `TC < ${formatCount(d.index)}`;
   const action = d.action[0].toUpperCase() + d.action.slice(1);
   return { hand, upcard: d.upcard, when, action };
 };
 
-export const getDeviationAction = (playerHand, dealerUpcard, trueCount) => {
-  const { value } = calculateHandValue(playerHand);
+/**
+ * The index play that applies to this hand at this true count, if any.
+ * Options say what the table allows right now (defaults: everything).
+ */
+export const findDeviation = (
+  playerHand,
+  dealerUpcard,
+  trueCount,
+  { canDouble = true, canSurrender = true, canSplit = true } = {},
+) => {
+  const { value, soft } = calculateHandValue(playerHand);
   const up = normalizeRank(dealerUpcard.rank);
+  const firstTwo = playerHand.length === 2;
   const tenPair = isPairHand(playerHand) && normalizeRank(playerHand[0].rank) === '10';
 
-  const play = DEVIATIONS.find(
-    (d) => d.upcard === up && d.total === value && (!d.pair || tenPair) && deviationApplies(d, trueCount),
+  return (
+    DEVIATIONS.find((d) => {
+      if (d.upcard !== up || d.total !== value || !deviationApplies(d, trueCount)) return false;
+      if (d.pair) return tenPair && canSplit;
+      if (soft) return false;
+      if (d.action === 'double' && !(canDouble && firstTwo)) return false;
+      if (d.unlessSurrender && canSurrender && firstTwo) return false;
+      return true;
+    }) ?? null
   );
-  return play ? play.action : getBasicStrategyAction(playerHand, dealerUpcard);
+};
+
+export const getDeviationAction = (playerHand, dealerUpcard, trueCount, options = {}) => {
+  const play = findDeviation(playerHand, dealerUpcard, trueCount, options);
+  if (play) return play.action;
+  const { canDouble = true, canSurrender = true, canSplit = true } = options;
+  return getBasicStrategyAction(playerHand, dealerUpcard, canDouble, canSurrender, canSplit);
 };

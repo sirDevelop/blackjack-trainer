@@ -39,7 +39,8 @@ apart.
 npm test
 ```
 
-Vitest covers the strategy engine (including regressions for face-card upcards
+Vitest covers the in-game decision grading (count-aware index plays,
+insurance and bet sizing), the strategy engine (including regressions for face-card upcards
 and the double/surrender fallbacks), Hi-Lo counting, dealer rules and payouts.
 A seeded property test checks that for **every** chart cell the drill's hand
 generator deals a hand that maps back to that exact cell.
@@ -60,7 +61,7 @@ deploys `dist/` to GitHub Pages.
 
 | Tab | What you practice |
 |---|---|
-| Game | Full hands at a table with live strategy, deviation and bet-size hints |
+| Game | Full hands at a table. A decision coach grades every bet, insurance decision and play against basic strategy and the Hi-Lo true count, and explains each mistake |
 | Counting | Hi-Lo running count on a dealt stream of cards |
 | Strategy | Basic strategy drill with explanations, review and heatmap |
 | Deviations | Index plays at a given true count |

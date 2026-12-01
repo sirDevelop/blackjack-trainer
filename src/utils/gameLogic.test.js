@@ -18,13 +18,20 @@ describe('Deck', () => {
     expect(ranks.filter((r) => r === 'A')).toHaveLength(24);
   });
 
-  it('reshuffles once the penetration point is reached', () => {
+  it('flags a reshuffle at the penetration point but never reshuffles mid-hand', () => {
     const deck = new Deck(1);
     deck.setPenetration(0.5);
     for (let i = 0; i < 26; i++) deck.draw();
     expect(deck.needsReshuffle()).toBe(true);
     deck.draw();
-    expect(deck.getDealtCards()).toHaveLength(1);
+    expect(deck.getDealtCards()).toHaveLength(27);
+  });
+
+  it('only resets on its own when the shoe is empty', () => {
+    const deck = new Deck(1);
+    for (let i = 0; i < 52; i++) deck.draw();
+    deck.draw();
+    expect(deck.getCardsRemaining()).toBe(51);
   });
 });
 

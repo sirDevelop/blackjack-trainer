@@ -5,13 +5,17 @@ import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
 import PlayingCard from '@/components/PlayingCard';
-import { getBasicStrategyAction, getDeviationAction } from '@/utils/basicStrategy';
-import { DEVIATION_INDICES } from '@/utils/constants';
-import { Deck } from '@/utils/deck';
-import { TrendingUp, TrendingDown, CheckCircle, XCircle } from 'lucide-react';
+import { DecisionFeedback } from '@/components/DecisionCoach';
+import { DEVIATIONS, describeDeviation, isPairHand } from '@/utils/basicStrategy';
+import { gradePlay } from '@/utils/coach';
+import { handForCell } from '@/utils/drill';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 
-const DeviationPractice = ({ settings }) => {
-  const [deck] = useState(() => new Deck(settings.numberOfDecks));
+// Surrender is left out of this drill so the classic 15/16 vs 10 stand
+// indices apply (with surrender available, surrendering is better).
+const DRILL_OPTIONS = { canDouble: true, canSurrender: false, canSplit: true };
+
+const DeviationPractice = () => {
   const [scenario, setScenario] = useState(null);
   const [trueCount, setTrueCount] = useState(0);
   const [feedback, setFeedback] = useState(null);
@@ -23,112 +27,32 @@ const DeviationPractice = ({ settings }) => {
   });
 
   const generateDeviationScenario = () => {
-    deck.reset();
-
-    const deviationKeys = Object.keys(DEVIATION_INDICES);
-    const randomKey = deviationKeys[Math.floor(Math.random() * deviationKeys.length)];
-    const [handValue, dealerValue] = randomKey.split('_vs_');
-
-    let playerHand = [];
-    let dealerUpcard = null;
-
-    if (handValue === 'TT') {
-      playerHand = [
-        { rank: '10', suit: '♠' },
-        { rank: '10', suit: '♥' }
-      ];
-    } else if (handValue === 'A9') {
-      playerHand = [
-        { rank: 'A', suit: '♠' },
-        { rank: '9', suit: '♥' }
-      ];
-    } else {
-      const value = parseInt(handValue);
-      if (value === 16) {
-        playerHand = [
-          { rank: '10', suit: '♠' },
-          { rank: '6', suit: '♥' }
-        ];
-      } else if (value === 15) {
-        playerHand = [
-          { rank: '10', suit: '♠' },
-          { rank: '5', suit: '♥' }
-        ];
-      } else if (value === 13) {
-        playerHand = [
-          { rank: '10', suit: '♠' },
-          { rank: '3', suit: '♥' }
-        ];
-      } else if (value === 12) {
-        playerHand = [
-          { rank: '7', suit: '♠' },
-          { rank: '5', suit: '♥' }
-        ];
-      } else if (value === 11) {
-        playerHand = [
-          { rank: '6', suit: '♠' },
-          { rank: '5', suit: '♥' }
-        ];
-      } else if (value === 10) {
-        playerHand = [
-          { rank: '6', suit: '♠' },
-          { rank: '4', suit: '♥' }
-        ];
-      } else if (value === 9) {
-        playerHand = [
-          { rank: '5', suit: '♠' },
-          { rank: '4', suit: '♥' }
-        ];
-      }
-    }
-
-    dealerUpcard = { rank: dealerValue, suit: '♦' };
-
-    const threshold = DEVIATION_INDICES[randomKey];
-    const randomCount = threshold + Math.floor(Math.random() * 5) - 2;
-
-    setTrueCount(randomCount);
-    setScenario({
-      playerHand,
-      dealerUpcard,
-      deviationKey: randomKey,
-      threshold
-    });
+    const deviation = DEVIATIONS[Math.floor(Math.random() * DEVIATIONS.length)];
+    const { playerHand, dealerUpcard } = deviation.pair
+      ? handForCell('pair', '10', deviation.upcard)
+      : handForCell('hard', String(deviation.total), deviation.upcard);
+    // Counts on both sides of the index so you have to check it.
+    setTrueCount(deviation.index + Math.floor(Math.random() * 5) - 2);
+    setScenario({ playerHand, dealerUpcard, deviation, info: describeDeviation(deviation) });
     setFeedback(null);
   };
 
   const handleAction = (action) => {
-    if (!scenario) return;
-
-    const basicAction = getBasicStrategyAction(
-      scenario.playerHand,
-      scenario.dealerUpcard,
-      true,
-      true
-    );
-
-    const deviationAction = getDeviationAction(
-      scenario.playerHand,
-      scenario.dealerUpcard,
-      trueCount
-    );
-
-    const isCorrect = action === deviationAction;
-    const shouldDeviate = deviationAction !== basicAction;
-
-    setFeedback({
-      correct: isCorrect,
-      userAction: action,
-      correctAction: deviationAction,
-      basicAction: basicAction,
-      shouldDeviate: shouldDeviate
+    if (!scenario || feedback) return;
+    const grade = gradePlay({
+      hand: scenario.playerHand,
+      upcard: scenario.dealerUpcard,
+      action,
+      trueCount,
+      ...DRILL_OPTIONS,
     });
-
+    const shouldDeviate = Boolean(grade.deviation);
+    setFeedback(grade);
     setStats(prev => ({
-      correct: prev.correct + (isCorrect ? 1 : 0),
-      incorrect: prev.incorrect + (isCorrect ? 0 : 1),
-      deviationsApplied: prev.deviationsApplied + (shouldDeviate && isCorrect ? 1 : 0),
-      deviationsMissed: prev.deviationsMissed + (shouldDeviate && !isCorrect ? 1 : 0)
+      correct: prev.correct + (grade.correct ? 1 : 0),
+      incorrect: prev.incorrect + (grade.correct ? 0 : 1),
+      deviationsApplied: prev.deviationsApplied + (shouldDeviate && grade.correct ? 1 : 0),
+      deviationsMissed: prev.deviationsMissed + (shouldDeviate && !grade.correct ? 1 : 0)
     }));
   };
 
@@ -156,7 +80,7 @@ const DeviationPractice = ({ settings }) => {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex justify-between items-center">
+          <CardTitle className="flex flex-wrap justify-between items-center gap-2">
             <span>Deviation Practice</span>
             <div className="flex gap-2">
               <Badge variant="outline" className="flex items-center gap-1">
@@ -173,13 +97,13 @@ const DeviationPractice = ({ settings }) => {
         <CardContent className="space-y-6">
           <div className="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
             <div className="text-sm mb-2">
-              <strong>Scenario:</strong> {scenario.deviationKey.replace('_vs_', ' vs ')}
+              <strong>Index play:</strong> {scenario.info.hand} vs {scenario.info.upcard}: {scenario.info.action.toLowerCase()} when {scenario.info.when}
             </div>
             <div className="text-sm">
-              <strong>Deviation Index:</strong> TC {scenario.threshold >= 0 ? '≥' : '≤'} {scenario.threshold}
+              <strong>Current true count:</strong> {trueCount > 0 ? '+' : ''}{trueCount}. Does the index play apply?
             </div>
-            <div className="text-sm mt-2">
-              <strong>Current True Count:</strong> {trueCount}
+            <div className="text-xs mt-2 text-gray-500 dark:text-gray-400">
+              Surrender isn't offered in this drill.
             </div>
           </div>
 
@@ -203,64 +127,21 @@ const DeviationPractice = ({ settings }) => {
 
           {!feedback ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button onClick={() => handleAction('hit')} size="lg" className="w-full">
-                Hit
-              </Button>
-              <Button onClick={() => handleAction('stand')} size="lg" className="w-full">
-                Stand
-              </Button>
-              <Button onClick={() => handleAction('double')} size="lg" className="w-full">
-                Double
-              </Button>
-              <Button onClick={() => handleAction('split')} size="lg" className="w-full">
-                Split
-              </Button>
-              <Button onClick={() => handleAction('surrender')} size="lg" variant="outline" className="w-full">
-                Surrender
-              </Button>
+              {['hit', 'stand', 'double', 'split'].map((action) => (
+                <Button
+                  key={action}
+                  onClick={() => handleAction(action)}
+                  size="lg"
+                  className="w-full capitalize"
+                  disabled={action === 'split' && !isPairHand(scenario.playerHand)}
+                >
+                  {action}
+                </Button>
+              ))}
             </div>
           ) : (
             <div className="space-y-4">
-              <div className={`p-4 rounded-lg ${
-                feedback.correct
-                  ? 'bg-green-50 dark:bg-green-900/20'
-                  : 'bg-red-50 dark:bg-red-900/20'
-              }`}>
-                <div className="flex items-center gap-2 mb-2">
-                  {feedback.correct ? (
-                    <>
-                      <CheckCircle className="w-5 h-5 text-green-500" />
-                      <span className="font-medium text-green-700 dark:text-green-300">
-                        Correct!
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="w-5 h-5 text-red-500" />
-                      <span className="font-medium text-red-700 dark:text-red-300">
-                        Incorrect
-                      </span>
-                    </>
-                  )}
-                </div>
-                <div className="text-sm space-y-1">
-                  <div>
-                    <strong>Your Action:</strong> {feedback.userAction}
-                  </div>
-                  <div>
-                    <strong>Correct Action:</strong> {feedback.correctAction}
-                  </div>
-                  <div>
-                    <strong>Basic Strategy:</strong> {feedback.basicAction}
-                  </div>
-                  {feedback.shouldDeviate && (
-                    <div className="mt-2 p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded">
-                      This is a deviation from basic strategy based on the true count!
-                    </div>
-                  )}
-                </div>
-              </div>
-
+              <DecisionFeedback grade={feedback} />
               <Button onClick={generateDeviationScenario} className="w-full">
                 Next Scenario
               </Button>

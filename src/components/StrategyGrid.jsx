@@ -39,7 +39,7 @@ const StrategyGrid = ({ table, rows, highlight, heat, onCellClick, compact = fal
 
   return (
     <div className="overflow-x-auto">
-      <table className={cn('w-full table-fixed border-separate border-spacing-0.5 tabular-nums', !compact && 'min-w-[22rem]')}>
+      <table className={cn('w-full table-fixed border-separate border-spacing-0.5 tabular-nums', !compact && 'min-w-[18rem]')}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr>

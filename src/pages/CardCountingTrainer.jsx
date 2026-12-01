@@ -87,9 +87,9 @@ const CardCountingTrainer = ({ settings }) => {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex justify-between items-center">
+          <CardTitle className="flex flex-wrap justify-between items-center gap-2">
             <span>Card Counting Trainer</span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Badge variant="outline">
                 Cards Remaining: {deck.getCardsRemaining()}
               </Badge>
@@ -211,7 +211,7 @@ const CardCountingTrainer = ({ settings }) => {
               />
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Switch
                   id="show-count"
@@ -221,7 +221,7 @@ const CardCountingTrainer = ({ settings }) => {
                 <Label htmlFor="show-count">Show Count Values</Label>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   onClick={togglePractice}

@@ -246,7 +246,7 @@ const BasicStrategyTrainer = ({ focusRequest, onFocusHandled }) => {
               <Button size="lg" variant="secondary" onClick={() => deal()}>
                 Deal first hand <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <p className="mt-4 text-xs text-emerald-200">Keyboard: H · S · D · P (split) · R (surrender) · Enter for next</p>
+              <p className="mt-4 hidden text-xs text-emerald-200 sm:block">Keyboard: H · S · D · P (split) · R (surrender) · Enter for next</p>
             </div>
           ) : (
             <>

@@ -1,300 +1,372 @@
-import { useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Deck } from '../utils/deck';
-import {
-  isBlackjack,
-  isBust,
-  shouldDealerHit,
-  determineWinner,
-  calculatePayout,
-  getRunningCount,
-  getTrueCount
-} from '../utils/gameLogic';
-import { GAME_STATES } from '../utils/constants';
+import { shouldDealerHit, getTrueCount } from '../utils/gameLogic';
+import { calculateHandValue, isPairHand } from '../utils/basicStrategy';
+import { COUNTING_VALUES, GAME_STATES } from '../utils/constants';
 
-export const useBlackjackGame = (numberOfDecks = 6) => {
-  const [deck] = useState(() => new Deck(numberOfDecks));
-  const [gameState, setGameState] = useState(GAME_STATES.BETTING);
-  const [playerHands, setPlayerHands] = useState([[]]);
-  const [dealerHand, setDealerHand] = useState([]);
-  const [currentHandIndex, setCurrentHandIndex] = useState(0);
-  const [bets, setBets] = useState([0]);
-  const [balance, setBalance] = useState(1000);
-  const [runningCount, setRunningCount] = useState(0);
-  const [dealtCards, setDealtCards] = useState([]);
-  const [results, setResults] = useState([]);
-  const [insuranceBet, setInsuranceBet] = useState(0);
-  const [message, setMessage] = useState('Place your bet');
+// Game state lives in a ref so every action (including the dealer's async
+// draw loop) reads the latest state, and is mirrored into React state to
+// re-render. This avoids the stale-closure bugs a chain of useCallbacks has.
 
-  const dealCard = useCallback((hidden = false) => {
-    const card = deck.draw();
-    if (card && hidden) {
-      card.hide();
+const MAX_HANDS = 4;
+const DEALER_DRAW_MS = 600;
+
+const makeState = (balance) => ({
+  phase: GAME_STATES.BETTING,
+  playerHands: [[]],
+  bets: [0],
+  handDone: [false],
+  handResults: [null],
+  dealerHand: [],
+  current: 0,
+  balance,
+  insuranceBet: 0,
+  runningCount: 0,
+  message: '',
+  roundId: 0,
+  session: {
+    hands: 0,
+    won: 0,
+    lost: 0,
+    pushed: 0,
+    totalBet: 0,
+    startingBalance: balance,
+    highestBalance: balance,
+    lowestBalance: balance,
+  },
+});
+
+const card = (c, visible = true) => ({ rank: c.rank, suit: c.suit, visible });
+const total = (hand) => calculateHandValue(hand).value;
+const isNatural = (hand, handCount) => handCount === 1 && hand.length === 2 && total(hand) === 21;
+
+export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000) => {
+  const deckRef = useRef(null);
+  if (!deckRef.current) deckRef.current = new Deck(numberOfDecks);
+  const stateRef = useRef(null);
+  if (!stateRef.current) stateRef.current = makeState(startingBalance);
+  const [snapshot, setSnapshot] = useState(stateRef.current);
+  const timers = useRef([]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const commit = useCallback((patch) => {
+    stateRef.current = { ...stateRef.current, ...patch };
+    setSnapshot(stateRef.current);
+  }, []);
+
+  // Draw a card, updating the running count if it's dealt face up.
+  const draw = useCallback((visible = true) => {
+    const deck = deckRef.current;
+    let { runningCount } = stateRef.current;
+    if (deck.getCardsRemaining() === 0) {
+      deck.reset();
+      runningCount = 0;
     }
-    return card;
-  }, [deck]);
+    const c = card(deck.draw(), visible);
+    if (visible) runningCount += COUNTING_VALUES[c.rank];
+    stateRef.current = { ...stateRef.current, runningCount };
+    return c;
+  }, []);
 
-  const updateCounts = useCallback((cards) => {
-    const visibleCards = cards.filter(card => card && card.visible);
-    const newDealtCards = [...dealtCards, ...visibleCards];
-    setDealtCards(newDealtCards);
-    const newRunningCount = getRunningCount(newDealtCards);
-    setRunningCount(newRunningCount);
-  }, [dealtCards]);
+  const revealHole = useCallback(() => {
+    const s = stateRef.current;
+    const [up, hole] = s.dealerHand;
+    if (!hole || hole.visible) return s.dealerHand;
+    const dealerHand = [up, { ...hole, visible: true }];
+    commit({ dealerHand, runningCount: s.runningCount + COUNTING_VALUES[hole.rank] });
+    return dealerHand;
+  }, [commit]);
 
-  const placeBet = useCallback((amount) => {
-    if (amount > balance || amount <= 0) {
-      setMessage('Invalid bet amount');
-      return false;
-    }
+  const settle = useCallback(() => {
+    const s = stateRef.current;
+    const dealer = s.dealerHand;
+    const dealerTotal = total(dealer);
+    const dealerNatural = isNatural(dealer, 1);
+    let returned = 0;
+    let staked = s.insuranceBet;
 
-    setBets([amount]);
-    setBalance(prev => prev - amount);
-    setGameState(GAME_STATES.DEALING);
-    setMessage('');
-
-    setTimeout(() => {
-      dealInitialCards(amount);
-    }, 500);
-
-    return true;
-  }, [balance]);
-
-  const dealInitialCards = useCallback((betAmount) => {
-    const playerCard1 = dealCard();
-    const dealerCard1 = dealCard();
-    const playerCard2 = dealCard();
-    const dealerCard2 = dealCard(true);
-
-    const newPlayerHand = [playerCard1, playerCard2];
-    const newDealerHand = [dealerCard1, dealerCard2];
-
-    setPlayerHands([newPlayerHand]);
-    setDealerHand(newDealerHand);
-    setBets([betAmount]);
-
-    updateCounts([playerCard1, dealerCard1, playerCard2]);
-
-    if (isBlackjack(newPlayerHand) || isBlackjack(newDealerHand)) {
-      dealerCard2.reveal();
-      updateCounts([dealerCard2]);
-      finishGame([newPlayerHand], newDealerHand, [betAmount]);
-    } else {
-      setGameState(GAME_STATES.PLAYER_TURN);
-      setMessage('Your turn');
-    }
-  }, [dealCard, updateCounts]);
-
-  const hit = useCallback(() => {
-    if (gameState !== GAME_STATES.PLAYER_TURN) return;
-
-    const newCard = dealCard();
-    const newHands = [...playerHands];
-    newHands[currentHandIndex] = [...newHands[currentHandIndex], newCard];
-    setPlayerHands(newHands);
-
-    updateCounts([newCard]);
-
-    if (isBust(newHands[currentHandIndex])) {
-      if (currentHandIndex < newHands.length - 1) {
-        setCurrentHandIndex(prev => prev + 1);
-      } else {
-        startDealerTurn();
+    const handResults = s.playerHands.map((hand, i) => {
+      const bet = s.bets[i];
+      staked += bet;
+      if (s.handResults[i] === 'surrender') {
+        returned += bet / 2;
+        return 'surrender';
       }
-    }
-  }, [gameState, playerHands, currentHandIndex, dealCard, updateCounts]);
-
-  const stand = useCallback(() => {
-    if (gameState !== GAME_STATES.PLAYER_TURN) return;
-
-    if (currentHandIndex < playerHands.length - 1) {
-      setCurrentHandIndex(prev => prev + 1);
-    } else {
-      startDealerTurn();
-    }
-  }, [gameState, currentHandIndex, playerHands.length]);
-
-  const double = useCallback(() => {
-    if (gameState !== GAME_STATES.PLAYER_TURN) return;
-    if (playerHands[currentHandIndex].length !== 2) return;
-    if (bets[currentHandIndex] > balance) return;
-
-    const newCard = dealCard();
-    const newHands = [...playerHands];
-    newHands[currentHandIndex] = [...newHands[currentHandIndex], newCard];
-    setPlayerHands(newHands);
-
-    const newBets = [...bets];
-    newBets[currentHandIndex] *= 2;
-    setBets(newBets);
-    setBalance(prev => prev - bets[currentHandIndex]);
-
-    updateCounts([newCard]);
-
-    if (currentHandIndex < newHands.length - 1) {
-      setCurrentHandIndex(prev => prev + 1);
-    } else {
-      startDealerTurn();
-    }
-  }, [gameState, playerHands, currentHandIndex, bets, balance, dealCard, updateCounts]);
-
-  const split = useCallback(() => {
-    if (gameState !== GAME_STATES.PLAYER_TURN) return;
-    if (playerHands[currentHandIndex].length !== 2) return;
-    if (playerHands[currentHandIndex][0].rank !== playerHands[currentHandIndex][1].rank) return;
-    if (bets[currentHandIndex] > balance) return;
-
-    const currentHand = playerHands[currentHandIndex];
-    const newHands = [...playerHands];
-    newHands[currentHandIndex] = [currentHand[0], dealCard()];
-    newHands.splice(currentHandIndex + 1, 0, [currentHand[1], dealCard()]);
-    setPlayerHands(newHands);
-
-    const newBets = [...bets];
-    newBets.splice(currentHandIndex + 1, 0, bets[currentHandIndex]);
-    setBets(newBets);
-    setBalance(prev => prev - bets[currentHandIndex]);
-
-    updateCounts([newHands[currentHandIndex][1], newHands[currentHandIndex + 1][1]]);
-  }, [gameState, playerHands, currentHandIndex, bets, balance, dealCard, updateCounts]);
-
-  const surrender = useCallback(() => {
-    if (gameState !== GAME_STATES.PLAYER_TURN) return;
-    if (playerHands[currentHandIndex].length !== 2) return;
-
-    const surrenderPayout = bets[currentHandIndex] / 2;
-    setBalance(prev => prev + surrenderPayout);
-
-    const newResults = [...results];
-    newResults[currentHandIndex] = 'surrender';
-    setResults(newResults);
-
-    if (currentHandIndex < playerHands.length - 1) {
-      setCurrentHandIndex(prev => prev + 1);
-    } else {
-      setGameState(GAME_STATES.GAME_OVER);
-      setMessage('Hand surrendered');
-    }
-  }, [gameState, playerHands, currentHandIndex, bets, results]);
-
-  const insurance = useCallback(() => {
-    if (gameState !== GAME_STATES.PLAYER_TURN) return;
-    if (dealerHand[0].rank !== 'A') return;
-    if (insuranceBet > 0) return;
-
-    const insuranceAmount = bets[0] / 2;
-    if (insuranceAmount > balance) return;
-
-    setInsuranceBet(insuranceAmount);
-    setBalance(prev => prev - insuranceAmount);
-  }, [gameState, dealerHand, bets, balance, insuranceBet]);
-
-  const startDealerTurn = useCallback(() => {
-    setGameState(GAME_STATES.DEALER_TURN);
-    setMessage('Dealer turn');
-
-    const newDealerHand = [...dealerHand];
-    newDealerHand[1].reveal();
-    setDealerHand(newDealerHand);
-    updateCounts([newDealerHand[1]]);
-
-    const dealerPlay = async () => {
-      let currentDealerHand = [...newDealerHand];
-
-      while (shouldDealerHit(currentDealerHand)) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        const newCard = dealCard();
-        currentDealerHand = [...currentDealerHand, newCard];
-        setDealerHand(currentDealerHand);
-        updateCounts([newCard]);
+      const playerTotal = total(hand);
+      const natural = isNatural(hand, s.playerHands.length);
+      if (playerTotal > 21) return 'bust';
+      if (natural && !dealerNatural) {
+        returned += bet * 2.5;
+        return 'blackjack';
       }
-
-      finishGame(playerHands, currentDealerHand, bets);
-    };
-
-    dealerPlay();
-  }, [dealerHand, playerHands, bets, dealCard, updateCounts]);
-
-  const finishGame = useCallback((finalPlayerHands, finalDealerHand, finalBets) => {
-    const gameResults = [];
-    let totalPayout = 0;
-
-    finalPlayerHands.forEach((hand, index) => {
-      if (results[index] === 'surrender') {
-        gameResults.push('surrender');
-        return;
+      if (dealerNatural && !natural) return 'lose';
+      if (natural && dealerNatural) {
+        returned += bet;
+        return 'push';
       }
-
-      const result = determineWinner(hand, finalDealerHand);
-      gameResults.push(result);
-      const payout = calculatePayout(result, finalBets[index]);
-      totalPayout += payout;
+      if (dealerTotal > 21 || playerTotal > dealerTotal) {
+        returned += bet * 2;
+        return 'win';
+      }
+      if (playerTotal === dealerTotal) {
+        returned += bet;
+        return 'push';
+      }
+      return 'lose';
     });
 
-    if (insuranceBet > 0 && isBlackjack(finalDealerHand)) {
-      totalPayout += insuranceBet * 2;
+    if (s.insuranceBet > 0 && dealerNatural) returned += s.insuranceBet * 3;
+
+    const balance = s.balance + returned;
+    const net = returned - staked;
+    const session = {
+      ...s.session,
+      hands: s.session.hands + 1,
+      won: s.session.won + (net > 0 ? 1 : 0),
+      lost: s.session.lost + (net < 0 ? 1 : 0),
+      pushed: s.session.pushed + (net === 0 ? 1 : 0),
+      totalBet: s.session.totalBet + staked,
+      highestBalance: Math.max(s.session.highestBalance, balance),
+      lowestBalance: Math.min(s.session.lowestBalance, balance),
+    };
+
+    let message;
+    if (net > 0) message = `You win $${net}`;
+    else if (net < 0) message = `You lose $${-net}`;
+    else message = s.playerHands.length > 1 ? 'You break even' : 'Push: your bet is returned';
+    if (dealerNatural) message = `Dealer has blackjack. ${message}`;
+
+    commit({ phase: GAME_STATES.GAME_OVER, handResults, balance, session, message });
+  }, [commit]);
+
+  const dealerTurn = useCallback(() => {
+    revealHole();
+    const s = stateRef.current;
+    const allOut = s.playerHands.every((h, i) => s.handResults[i] === 'surrender' || total(h) > 21);
+    if (allOut) {
+      settle();
+      return;
     }
+    commit({ phase: GAME_STATES.DEALER_TURN, message: 'Dealer plays' });
+    const { roundId } = s;
+    const step = () => {
+      if (stateRef.current.roundId !== roundId) return;
+      const hand = stateRef.current.dealerHand;
+      if (shouldDealerHit(hand)) {
+        const c = draw();
+        commit({ dealerHand: [...hand, c] });
+        timers.current.push(setTimeout(step, DEALER_DRAW_MS));
+      } else {
+        settle();
+      }
+    };
+    timers.current.push(setTimeout(step, DEALER_DRAW_MS));
+  }, [commit, draw, revealHole, settle]);
 
-    setResults(gameResults);
-    setBalance(prev => prev + totalPayout + finalBets.reduce((sum, bet) => sum + bet, 0));
-    setGameState(GAME_STATES.GAME_OVER);
-
-    const winCount = gameResults.filter(r => r === 'win' || r === 'blackjack').length;
-    const loseCount = gameResults.filter(r => r === 'lose' || r === 'bust').length;
-    if (winCount > loseCount) {
-      setMessage('You win!');
-    } else if (loseCount > winCount) {
-      setMessage('Dealer wins');
+  // Move to the next unfinished hand, or to the dealer.
+  const advance = useCallback(() => {
+    const s = stateRef.current;
+    const next = s.handDone.findIndex((done, i) => i > s.current && !done);
+    if (next !== -1) {
+      commit({ current: next, message: `Hand ${next + 1}` });
     } else {
-      setMessage('Push');
+      dealerTurn();
     }
-  }, [results, insuranceBet]);
+  }, [commit, dealerTurn]);
+
+  const finishHand = useCallback((index, patch = {}) => {
+    const s = stateRef.current;
+    const handDone = [...s.handDone];
+    handDone[index] = true;
+    commit({ ...patch, handDone });
+    advance();
+  }, [advance, commit]);
+
+  // After insurance is settled (or not offered): dealer peeks for blackjack.
+  const peek = useCallback(() => {
+    const s = stateRef.current;
+    const dealerNatural = isNatural(s.dealerHand, 1);
+    const playerNatural = isNatural(s.playerHands[0], 1);
+    if (dealerNatural || playerNatural) {
+      revealHole();
+      settle();
+    } else {
+      const lostInsurance = s.insuranceBet > 0 ? 'No dealer blackjack; insurance lost. ' : '';
+      commit({ phase: GAME_STATES.PLAYER_TURN, message: `${lostInsurance}Your turn` });
+    }
+  }, [commit, revealHole, settle]);
+
+  const placeBet = useCallback((amount) => {
+    const s = stateRef.current;
+    if (s.phase !== GAME_STATES.BETTING) return false;
+    if (!(amount > 0) || amount > s.balance) {
+      commit({ message: 'Bet must be more than $0 and no more than your balance' });
+      return false;
+    }
+    if (deckRef.current.needsReshuffle()) {
+      deckRef.current.reset();
+      stateRef.current = { ...stateRef.current, runningCount: 0 };
+    }
+    const p1 = draw();
+    const up = draw();
+    const p2 = draw();
+    const hole = draw(false);
+    commit({
+      phase: GAME_STATES.DEALING,
+      roundId: s.roundId + 1,
+      playerHands: [[p1, p2]],
+      bets: [amount],
+      handDone: [false],
+      handResults: [null],
+      dealerHand: [up, hole],
+      current: 0,
+      balance: s.balance - amount,
+      insuranceBet: 0,
+      message: '',
+    });
+    if (up.rank === 'A') {
+      commit({ phase: GAME_STATES.INSURANCE, message: 'Dealer shows an Ace. Insurance?' });
+    } else {
+      peek();
+    }
+    return true;
+  }, [commit, draw, peek]);
+
+  const decideInsurance = useCallback((take) => {
+    const s = stateRef.current;
+    if (s.phase !== GAME_STATES.INSURANCE) return;
+    const cost = s.bets[0] / 2;
+    if (take && cost <= s.balance) {
+      commit({ insuranceBet: cost, balance: s.balance - cost });
+    }
+    peek();
+  }, [commit, peek]);
+
+  const hit = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== GAME_STATES.PLAYER_TURN) return;
+    const playerHands = [...s.playerHands];
+    playerHands[s.current] = [...playerHands[s.current], draw()];
+    commit({ playerHands });
+    if (total(playerHands[s.current]) >= 21) finishHand(s.current);
+  }, [commit, draw, finishHand]);
+
+  const stand = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== GAME_STATES.PLAYER_TURN) return;
+    finishHand(s.current);
+  }, [finishHand]);
+
+  const double = useCallback(() => {
+    const s = stateRef.current;
+    const hand = s.playerHands[s.current];
+    const bet = s.bets[s.current];
+    if (s.phase !== GAME_STATES.PLAYER_TURN || hand.length !== 2 || bet > s.balance) return;
+    const playerHands = [...s.playerHands];
+    playerHands[s.current] = [...hand, draw()];
+    const bets = [...s.bets];
+    bets[s.current] = bet * 2;
+    finishHand(s.current, { playerHands, bets, balance: s.balance - bet });
+  }, [draw, finishHand]);
+
+  const split = useCallback(() => {
+    const s = stateRef.current;
+    const hand = s.playerHands[s.current];
+    const bet = s.bets[s.current];
+    if (
+      s.phase !== GAME_STATES.PLAYER_TURN ||
+      !isPairHand(hand) ||
+      bet > s.balance ||
+      s.playerHands.length >= MAX_HANDS
+    ) return;
+
+    const i = s.current;
+    const splittingAces = hand[0].rank === 'A';
+    const first = [hand[0], draw()];
+    const second = [hand[1], draw()];
+    const playerHands = [...s.playerHands];
+    playerHands.splice(i, 1, first, second);
+    const bets = [...s.bets];
+    bets.splice(i, 1, bet, bet);
+    const handResults = [...s.handResults];
+    handResults.splice(i, 1, null, null);
+    const handDone = [...s.handDone];
+    // Split aces get one card each and stand.
+    handDone.splice(i, 1, splittingAces || total(first) === 21, splittingAces || total(second) === 21);
+
+    commit({ playerHands, bets, handResults, handDone, balance: s.balance - bet, message: `Hand ${i + 1}` });
+    if (handDone[i]) {
+      // Current hand is already finished; move on (current stays at i so advance looks past it).
+      advance();
+    }
+  }, [advance, commit, draw]);
+
+  const surrender = useCallback(() => {
+    const s = stateRef.current;
+    const hand = s.playerHands[s.current];
+    if (s.phase !== GAME_STATES.PLAYER_TURN || hand.length !== 2 || s.playerHands.length !== 1) return;
+    const handResults = [...s.handResults];
+    handResults[s.current] = 'surrender';
+    finishHand(s.current, { handResults });
+  }, [finishHand]);
 
   const newRound = useCallback(() => {
-    if (deck.needsReshuffle()) {
-      deck.reset();
-      setRunningCount(0);
-      setDealtCards([]);
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    const s = stateRef.current;
+    let shuffled = false;
+    let { runningCount } = s;
+    if (deckRef.current.needsReshuffle()) {
+      deckRef.current.reset();
+      runningCount = 0;
+      shuffled = true;
     }
+    commit({
+      phase: GAME_STATES.BETTING,
+      playerHands: [[]],
+      bets: [0],
+      handDone: [false],
+      handResults: [null],
+      dealerHand: [],
+      current: 0,
+      insuranceBet: 0,
+      runningCount,
+      message: shuffled ? 'New shoe shuffled: the count starts again at 0' : '',
+    });
+  }, [commit]);
 
-    setPlayerHands([[]]);
-    setDealerHand([]);
-    setCurrentHandIndex(0);
-    setBets([0]);
-    setResults([]);
-    setInsuranceBet(0);
-    setGameState(GAME_STATES.BETTING);
-    setMessage('Place your bet');
-  }, [deck]);
-
-  const getTrueCountValue = useCallback(() => {
-    return getTrueCount(runningCount, deck.getDecksRemaining());
-  }, [runningCount, deck]);
+  const s = snapshot;
+  const deck = deckRef.current;
+  const hand = s.playerHands[s.current] ?? [];
+  const playerTurn = s.phase === GAME_STATES.PLAYER_TURN;
+  const firstTwo = hand.length === 2;
+  const bet = s.bets[s.current] ?? 0;
 
   return {
-    gameState,
-    playerHands,
-    dealerHand,
-    currentHandIndex,
-    bets,
-    balance,
-    runningCount,
-    trueCount: getTrueCountValue(),
-    message,
-    results,
+    gameState: s.phase,
+    playerHands: s.playerHands,
+    dealerHand: s.dealerHand,
+    currentHandIndex: s.current,
+    bets: s.bets,
+    balance: s.balance,
+    insuranceBet: s.insuranceBet,
+    runningCount: s.runningCount,
+    trueCount: getTrueCount(s.runningCount, deck.getDecksRemaining()),
     decksRemaining: deck.getDecksRemaining(),
+    message: s.message,
+    results: s.handResults,
+    session: s.session,
     placeBet,
+    decideInsurance,
     hit,
     stand,
     double,
     split,
     surrender,
-    insurance,
     newRound,
-    canDouble: playerHands[currentHandIndex]?.length === 2,
-    canSplit: playerHands[currentHandIndex]?.length === 2 &&
-              playerHands[currentHandIndex][0]?.rank === playerHands[currentHandIndex][1]?.rank &&
-              bets[currentHandIndex] <= balance,
-    canSurrender: playerHands[currentHandIndex]?.length === 2,
-    canInsurance: dealerHand[0]?.rank === 'A' && insuranceBet === 0
+    canDouble: playerTurn && firstTwo && bet <= s.balance,
+    canSplit: playerTurn && isPairHand(hand) && bet <= s.balance && s.playerHands.length < MAX_HANDS,
+    canSurrender: playerTurn && firstTwo && s.playerHands.length === 1,
   };
 };

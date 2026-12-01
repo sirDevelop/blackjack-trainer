@@ -114,9 +114,22 @@ describe('getBasicStrategyAction', () => {
 });
 
 describe('getDeviationAction', () => {
-  it('stands 16 against any ten-value card at a true count of 0 or more', () => {
-    expect(getDeviationAction(hand('10', '6'), up('K'), 0)).toBe('stand');
-    expect(getDeviationAction(hand('10', '6'), up('K'), -1)).toBe('surrender');
+  it('stands 16 against any ten-value card at a true count of 0 or more when surrender is not offered', () => {
+    const noSurrender = { canSurrender: false };
+    expect(getDeviationAction(hand('10', '6'), up('K'), 0, noSurrender)).toBe('stand');
+    expect(getDeviationAction(hand('10', '6'), up('K'), -1, noSurrender)).toBe('hit');
+  });
+
+  it('prefers surrender over the 15/16 vs 10 stand index when surrender is offered', () => {
+    expect(getDeviationAction(hand('10', '6'), up('K'), 2)).toBe('surrender');
+    expect(getDeviationAction(hand('10', '5'), up('10'), 5)).toBe('surrender');
+    // After hitting, surrender is gone, so the index applies.
+    expect(getDeviationAction(hand('10', '3', '3'), up('10'), 1)).toBe('stand');
+  });
+
+  it('only applies the double index on the first two cards', () => {
+    expect(getDeviationAction(hand('6', '4'), up('A'), 3)).toBe('double');
+    expect(getDeviationAction(hand('3', '3', '4'), up('A'), 3)).toBe('hit');
   });
 
   it('uses the right side of each index', () => {

@@ -51,8 +51,10 @@ export class Deck {
     }
   }
 
+  // Never reshuffles mid-hand: callers check needsReshuffle() between rounds.
+  // Only an empty shoe forces a reset here.
   draw() {
-    if (this.needsReshuffle()) {
+    if (this.cards.length === 0) {
       this.reset();
     }
 

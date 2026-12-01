@@ -37,6 +37,7 @@ export const GAME_STATES = {
   WAITING: 'waiting',
   BETTING: 'betting',
   DEALING: 'dealing',
+  INSURANCE: 'insurance',
   PLAYER_TURN: 'player_turn',
   DEALER_TURN: 'dealer_turn',
   GAME_OVER: 'game_over'
@@ -57,26 +58,4 @@ export const HAND_RESULTS = {
   PUSH: 'push',
   BLACKJACK: 'blackjack',
   BUST: 'bust'
-};
-
-export const DEVIATION_INDICES = {
-  '16_vs_10': 0,
-  '15_vs_10': 4,
-  'TT_vs_5': 5,
-  'TT_vs_6': 4,
-  '10_vs_10': 4,
-  '10_vs_A': 3,
-  '12_vs_3': 2,
-  '12_vs_2': 3,
-  '11_vs_A': 1,
-  '9_vs_2': 1,
-  '9_vs_7': 3,
-  '16_vs_9': 5,
-  '13_vs_2': -1,
-  '13_vs_3': -2,
-  '12_vs_4': 0,
-  '12_vs_5': -2,
-  '12_vs_6': -1,
-  'A9_vs_5': 1,
-  'A9_vs_6': 1
 };
