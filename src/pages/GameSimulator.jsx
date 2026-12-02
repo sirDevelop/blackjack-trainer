@@ -57,14 +57,15 @@ const OtherSeat = ({ seat, cards, result }) => {
   );
 };
 
-const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
+// casinoDemo: the demo hands again, with no hints or feedback until the shoe review.
+const GameSimulator = ({ settings, onSettingsChange, demo = false, casinoDemo = false }) => {
   const game = useBlackjackGame(settings.numberOfDecks, settings.startingBalance, demo ? DEMO_ROUNDS : null, {
     penetration: settings.penetration,
     otherPlayers: settings.otherPlayers,
   });
   const [showCounts, setShowCounts] = useState(settings.showCounts || demo);
   // Casino mode: no feedback or hints until the shoe is over.
-  const casino = settings.feedback === 'shoe' && !demo;
+  const casino = demo ? casinoDemo : settings.feedback === 'shoe';
   const shoe = useRef(null);
   if (!shoe.current) shoe.current = freshShoe(settings.startingBalance, settings.showCounts);
   const [shoeNumber, setShoeNumber] = useState(1);
@@ -299,11 +300,18 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
                   <PlayCircle className="h-4 w-4" />
                   Demo hand {game.scriptIndex + 1} of {DEMO_ROUNDS.length}: {demoRound.title}
                 </div>
-                <ol className="list-decimal space-y-0.5 pl-5">
-                  {demoRound.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
+                {casino ? (
+                  <p>
+                    Casino mode: no steps, hints or feedback. The count is shown, so play each hand and bet from it.
+                    You'll see how you did when the demo shoe ends after hand {DEMO_ROUNDS.length}.
+                  </p>
+                ) : (
+                  <ol className="list-decimal space-y-0.5 pl-5">
+                    {demoRound.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                )}
                 <p className="mt-1.5 text-xs text-violet-700 dark:text-violet-300">
                   True count right now: <strong>{formatCount(game.trueCount)}</strong>
                 </p>
@@ -420,7 +428,7 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
                   No hints or feedback until the cut card comes out, like a real table. Every decision is still graded,
                   and you'll see the full review at the end of the shoe.
                 </p>
-                <p>Switch back to coach mode in Settings.</p>
+                <p>{demo ? 'Use "Back to coach mode" in the tour bar to switch back.' : 'Switch back to coach mode in Settings.'}</p>
               </CardContent>
             </Card>
           ) : (

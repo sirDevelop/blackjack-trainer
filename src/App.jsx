@@ -49,6 +49,8 @@ const TABS = [
 
 // ?demo=1 turns on a guided tour with set-up hands for showing the app.
 const DEMO = new URLSearchParams(window.location.search).has('demo');
+// ?demo=1&casino=1 replays the demo hands in casino mode (feedback only at shoe end).
+const CASINO_DEMO = DEMO && new URLSearchParams(window.location.search).has('casino');
 
 // The open tab lives in the URL hash (#game, #strategy, …) so links can point
 // at a tab and the back button works.
@@ -188,6 +190,15 @@ function App() {
             <button type="button" onClick={() => navigate('journal')} className="underline underline-offset-2 hover:no-underline">
               5. Journal: sample sessions
             </button>
+            {CASINO_DEMO ? (
+              <a href="?demo=1#game" className="underline underline-offset-2 hover:no-underline">
+                Back to coach mode
+              </a>
+            ) : (
+              <a href="?demo=1&casino=1#game" className="underline underline-offset-2 hover:no-underline">
+                6. Replay the hands in casino mode
+              </a>
+            )}
             <span className="text-xs text-violet-700 dark:text-violet-300">Sample data only; your real progress isn't touched.</span>
             <a href={window.location.pathname} className="ml-auto text-violet-700 hover:underline dark:text-violet-300">
               Exit demo
@@ -221,6 +232,7 @@ function App() {
               key={DEMO ? 'demo' : tableKey(settings)}
               settings={settings}
               demo={DEMO}
+              casinoDemo={CASINO_DEMO}
               onSettingsChange={updateSettings}
             />
           </TabsContent>

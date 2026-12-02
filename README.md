@@ -4,9 +4,17 @@
 
 **Live:** https://sirdevelop.github.io/blackjack-trainer/
 **Guided demo:** https://sirdevelop.github.io/blackjack-trainer/?demo=1#game
-(three set-up hands where the count changes the right play, so you can see it in under a minute)
+(three set-up hands where the count changes the right play, a surprise count
+check and an end-of-shoe review, in about a minute; sample history fills the
+Review and Journal tabs, and none of it touches your real progress.
+[Replay the hands in casino mode](https://sirdevelop.github.io/blackjack-trainer/?demo=1&casino=1#game)
+to see the same hands with no feedback until the shoe ends.)
 
 ![The in-game coach catching a count-based play: basic strategy says hit 10 vs K, but at true count +4 the count says double](docs/screenshot-game.png)
+
+![End-of-shoe review: accuracy by area, the index play that was missed, and how each count check went](docs/screenshot-shoe-review.png)
+
+![The Review tab: accuracy across recent shoes and the spots missed most often](docs/screenshot-review.png)
 
 ![The strategy drill explaining a missed hand, with the chart row highlighted and a heatmap of misses](docs/screenshot-strategy.png)
 
