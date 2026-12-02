@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Deck } from '../utils/deck';
 import { shouldDealerHit, getTrueCount } from '../utils/gameLogic';
-import { calculateHandValue, isPairHand } from '../utils/basicStrategy';
+import { calculateHandValue, getBasicStrategyAction, isPairHand } from '../utils/basicStrategy';
 import { COUNTING_VALUES, GAME_STATES } from '../utils/constants';
 
 // Game state lives in a ref so every action (including the dealer's async
@@ -11,8 +11,10 @@ import { COUNTING_VALUES, GAME_STATES } from '../utils/constants';
 const MAX_HANDS = 4;
 const DEALER_DRAW_MS = 600;
 
-const makeState = (balance) => ({
+const makeState = (balance, otherPlayers) => ({
   phase: GAME_STATES.BETTING,
+  others: Array.from({ length: otherPlayers }, () => []), // other players' hands
+  othersResults: Array.from({ length: otherPlayers }, () => null),
   playerHands: [[]],
   bets: [0],
   handDone: [false],
@@ -41,15 +43,43 @@ const parseCard = (text) => ({ rank: text.slice(0, -1), suit: text.slice(-1), vi
 const total = (hand) => calculateHandValue(hand).value;
 const isNatural = (hand, handCount) => handCount === 1 && hand.length === 2 && total(hand) === 21;
 
+// Other players play basic strategy without splitting or surrendering (a
+// double takes one card). Returns 'hit', 'double' or 'stand'.
+const otherPlayerAction = (hand, upcard) => {
+  if (total(hand) >= 21) return 'stand';
+  return getBasicStrategyAction(hand, upcard, true, false, false);
+};
+
+const otherResult = (hand, dealer) => {
+  const p = total(hand);
+  const d = total(dealer);
+  const pNat = isNatural(hand, 1);
+  const dNat = isNatural(dealer, 1);
+  if (p > 21) return 'bust';
+  if (pNat && !dNat) return 'blackjack';
+  if (dNat && !pNat) return 'lose';
+  if (d > 21 || p > d) return 'win';
+  return p === d ? 'push' : 'lose';
+};
+
 /**
+ * @param options { penetration, otherPlayers }. You sit at first base: you're
+ *   dealt and act first, then the other players, then the dealer.
  * @param script optional list of set-up rounds for demo mode. Each round:
  *   { runningCount, decksRemaining, cards: ['6♠', 'K♥', '4♦', '7♣', …] }
  *   Cards are dealt in order: player, dealer up, player, dealer hole, then
  *   every later draw. After the last round the game continues with a fresh shoe.
  */
-export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, script = null) => {
+export const useBlackjackGame = (
+  numberOfDecks = 6,
+  startingBalance = 1000,
+  script = null,
+  { penetration = 0.75, otherPlayers = 0 } = {},
+) => {
+  // Demo hands are dealt from a fixed script, so nobody else sits down.
+  const seats = script ? 0 : otherPlayers;
   const deckRef = useRef(null);
-  if (!deckRef.current) deckRef.current = new Deck(numberOfDecks);
+  if (!deckRef.current) deckRef.current = new Deck(numberOfDecks, penetration);
   const queueRef = useRef([]); // scripted cards to deal before the shoe
 
   // Set up the shoe for scripted round `index` (or a fresh shoe once the script is done).
@@ -68,7 +98,7 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
 
   const stateRef = useRef(null);
   if (!stateRef.current) {
-    stateRef.current = makeState(startingBalance);
+    stateRef.current = makeState(startingBalance, seats);
     if (script) stateRef.current = { ...stateRef.current, ...armRound(0) };
   }
   const [snapshot, setSnapshot] = useState(stateRef.current);
@@ -173,31 +203,68 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
       message = `Dealer has blackjack. ${message}`;
     }
 
-    commit({ phase: GAME_STATES.GAME_OVER, handResults, balance, session, message });
+    const othersResults = s.others.map((h) => otherResult(h, dealer));
+    commit({ phase: GAME_STATES.GAME_OVER, handResults, othersResults, balance, session, message });
   }, [commit]);
 
+  // After your hands: the other players act one card at a time, then the
+  // dealer reveals the hole card and draws (only if someone is still live).
   const dealerTurn = useCallback(() => {
-    revealHole();
-    const s = stateRef.current;
-    const allOut = s.playerHands.every((h, i) => s.handResults[i] === 'surrender' || total(h) > 21);
-    if (allOut) {
-      settle();
+    const { roundId } = stateRef.current;
+    const stale = () => stateRef.current.roundId !== roundId;
+    const later = (fn) => timers.current.push(setTimeout(fn, DEALER_DRAW_MS));
+
+    const dealerPlays = () => {
+      if (stale()) return;
+      revealHole();
+      const s = stateRef.current;
+      const youLive = s.playerHands.some(
+        (h, i) => s.handResults[i] !== 'surrender' && total(h) <= 21 && !isNatural(h, s.playerHands.length),
+      );
+      const othersLive = s.others.some((h) => total(h) <= 21 && !isNatural(h, 1));
+      if (!youLive && !othersLive) {
+        settle();
+        return;
+      }
+      commit({ phase: GAME_STATES.DEALER_TURN, message: 'Dealer plays' });
+      const step = () => {
+        if (stale()) return;
+        const hand = stateRef.current.dealerHand;
+        if (shouldDealerHit(hand)) {
+          const c = draw();
+          commit({ dealerHand: [...hand, c] });
+          later(step);
+        } else {
+          settle();
+        }
+      };
+      later(step);
+    };
+
+    if (stateRef.current.others.length === 0) {
+      dealerPlays();
       return;
     }
-    commit({ phase: GAME_STATES.DEALER_TURN, message: 'Dealer plays' });
-    const { roundId } = s;
-    const step = () => {
-      if (stateRef.current.roundId !== roundId) return;
-      const hand = stateRef.current.dealerHand;
-      if (shouldDealerHit(hand)) {
-        const c = draw();
-        commit({ dealerHand: [...hand, c] });
-        timers.current.push(setTimeout(step, DEALER_DRAW_MS));
-      } else {
-        settle();
+
+    commit({ phase: GAME_STATES.DEALER_TURN, message: 'Other players' });
+    const upcard = stateRef.current.dealerHand[0];
+    let seat = 0;
+    const othersStep = () => {
+      if (stale()) return;
+      const { others } = stateRef.current;
+      while (seat < others.length && otherPlayerAction(others[seat], upcard) === 'stand') seat++;
+      if (seat >= others.length) {
+        dealerPlays();
+        return;
       }
+      const action = otherPlayerAction(others[seat], upcard);
+      const next = [...others];
+      next[seat] = [...others[seat], draw()];
+      commit({ others: next });
+      if (action === 'double') seat++;
+      later(othersStep);
     };
-    timers.current.push(setTimeout(step, DEALER_DRAW_MS));
+    later(othersStep);
   }, [commit, draw, revealHole, settle]);
 
   // Move to the next unfinished hand, or to the dealer.
@@ -224,14 +291,17 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
     const s = stateRef.current;
     const dealerNatural = isNatural(s.dealerHand, 1);
     const playerNatural = isNatural(s.playerHands[0], 1);
-    if (dealerNatural || playerNatural) {
+    if (dealerNatural || (playerNatural && s.others.length === 0)) {
       revealHole();
       settle();
+    } else if (playerNatural) {
+      commit({ handDone: [true], message: 'Blackjack!' });
+      dealerTurn();
     } else {
       const lostInsurance = s.insuranceBet > 0 ? 'No dealer blackjack; insurance lost. ' : '';
       commit({ phase: GAME_STATES.PLAYER_TURN, message: `${lostInsurance}Your turn` });
     }
-  }, [commit, revealHole, settle]);
+  }, [commit, dealerTurn, revealHole, settle]);
 
   const placeBet = useCallback((amount) => {
     const s = stateRef.current;
@@ -245,10 +315,14 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
       stateRef.current = { ...stateRef.current, runningCount: 0 };
     }
     const p1 = draw();
+    const others1 = s.others.map(() => draw());
     const up = draw();
     const p2 = draw();
+    const others = others1.map((c) => [c, draw()]);
     const hole = draw(false);
     commit({
+      others,
+      othersResults: others.map(() => null),
       phase: GAME_STATES.DEALING,
       roundId: s.roundId + 1,
       playerHands: [[p1, p2]],
@@ -347,20 +421,18 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
     finishHand(s.current, { handResults });
   }, [finishHand]);
 
+  // Clear the table for the next bet. Returns { shoeOver } so the caller can
+  // run an end-of-shoe count check before calling shuffle().
   const newRound = useCallback(() => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     const s = stateRef.current;
-    let shuffled = false;
     let { runningCount, scriptIndex } = s;
+    let message = '';
     queueRef.current = [];
     if (script && scriptIndex < script.length) {
       ({ runningCount, scriptIndex } = armRound(scriptIndex + 1));
-      shuffled = scriptIndex === script.length;
-    } else if (deckRef.current.needsReshuffle()) {
-      deckRef.current.reset();
-      runningCount = 0;
-      shuffled = true;
+      if (scriptIndex === script.length) message = 'New shoe shuffled: the count starts again at 0';
     }
     commit({
       scriptIndex,
@@ -369,14 +441,22 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
       bets: [0],
       handDone: [false],
       handResults: [null],
+      others: s.others.map(() => []),
+      othersResults: s.others.map(() => null),
       dealerHand: [],
       current: 0,
       insuranceBet: 0,
       runningCount,
-      message: shuffled ? 'New shoe shuffled: the count starts again at 0' : '',
+      message,
     });
+    return { shoeOver: !script && deckRef.current.needsReshuffle() };
     // armRound only depends on the script, which is fixed for the game's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commit]);
+
+  const shuffle = useCallback(() => {
+    deckRef.current.reset();
+    commit({ runningCount: 0, message: 'New shoe shuffled: the count starts again at 0' });
   }, [commit]);
 
   const s = snapshot;
@@ -385,6 +465,10 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
   const playerTurn = s.phase === GAME_STATES.PLAYER_TURN;
   const firstTwo = hand.length === 2;
   const bet = s.bets[s.current] ?? 0;
+  const onTable =
+    s.playerHands.reduce((n, h) => n + h.length, 0) +
+    s.others.reduce((n, h) => n + h.length, 0) +
+    s.dealerHand.length;
 
   return {
     gameState: s.phase,
@@ -397,6 +481,11 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
     runningCount: s.runningCount,
     trueCount: getTrueCount(s.runningCount, deck.getDecksRemaining()),
     decksRemaining: deck.getDecksRemaining(),
+    cardsRemaining: deck.getCardsRemaining(),
+    totalCards: deck.getTotalCards(),
+    discards: deck.getDealtCards().length - onTable,
+    others: s.others,
+    othersResults: s.othersResults,
     message: s.message,
     results: s.handResults,
     scriptIndex: s.scriptIndex ?? null,
@@ -409,6 +498,7 @@ export const useBlackjackGame = (numberOfDecks = 6, startingBalance = 1000, scri
     split,
     surrender,
     newRound,
+    shuffle,
     canDouble: playerTurn && firstTwo && bet <= s.balance,
     canSplit: playerTurn && isPairHand(hand) && bet <= s.balance && s.playerHands.length < MAX_HANDS,
     canSurrender: playerTurn && firstTwo && s.playerHands.length === 1,

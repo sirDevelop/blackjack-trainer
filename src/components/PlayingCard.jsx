@@ -1,8 +1,22 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
 
-const PlayingCard = ({ card, hidden = false }) => {
+// size 'sm' is for other players' hands at the table.
+const PlayingCard = ({ card, hidden = false, size = 'md' }) => {
   const isRed = card?.suit === '♥' || card?.suit === '♦';
+
+  if (size === 'sm') {
+    return hidden ? (
+      <div className="h-14 w-10 rounded-md border-2 border-gray-300 bg-gradient-to-br from-blue-900 to-blue-700" />
+    ) : (
+      <div
+        className={`flex h-14 w-10 flex-col items-center justify-center rounded-md border-2 border-gray-800 bg-white font-bold leading-tight ${isRed ? 'text-red-500' : 'text-black'}`}
+      >
+        <span className="text-sm">{card.rank}</span>
+        <span className="text-base">{card.suit}</span>
+      </div>
+    );
+  }
 
   if (hidden) {
     return (

@@ -135,8 +135,25 @@ describe('getDeviationAction', () => {
   it('uses the right side of each index', () => {
     expect(getDeviationAction(hand('10', '2'), up('4'), -1)).toBe('hit');
     expect(getDeviationAction(hand('10', '2'), up('4'), 0)).toBe('stand');
-    expect(getDeviationAction(hand('10', '3'), up('2'), -1)).toBe('hit');
-    expect(getDeviationAction(hand('10', '3'), up('2'), 0)).toBe('stand');
+    // 13 vs 2: stand at -1 or higher, so hit only below it.
+    expect(getDeviationAction(hand('10', '3'), up('2'), -2)).toBe('hit');
+    expect(getDeviationAction(hand('10', '3'), up('2'), -1)).toBe('stand');
+  });
+
+  it('applies the Fab 4 surrenders only when surrender is allowed', () => {
+    expect(getDeviationAction(hand('10', '4'), up('K'), 3)).toBe('surrender');
+    expect(getDeviationAction(hand('10', '4'), up('K'), 2)).toBe('hit');
+    expect(getDeviationAction(hand('10', '5'), up('9'), 2)).toBe('surrender');
+    expect(getDeviationAction(hand('10', '5'), up('10'), -1)).toBe('hit');
+    expect(getDeviationAction(hand('10', '5'), up('A'), -1)).toBe('surrender');
+    expect(getDeviationAction(hand('10', '5'), up('A'), -2)).toBe('hit');
+    expect(getDeviationAction(hand('10', '4'), up('K'), 5, { canSurrender: false })).toBe('hit');
+  });
+
+  it('stands on 16 vs 9 at +5 only without surrender', () => {
+    expect(getDeviationAction(hand('10', '6'), up('9'), 5)).toBe('surrender');
+    expect(getDeviationAction(hand('10', '3', '3'), up('9'), 5)).toBe('stand');
+    expect(getDeviationAction(hand('10', '3', '3'), up('9'), 4)).toBe('hit');
   });
 
   it('splits tens against a 6 only at +4 or higher', () => {

@@ -67,11 +67,17 @@ deploys `dist/` to GitHub Pages.
 
 | Tab | What you practice |
 |---|---|
-| Game | Full hands at a table. A decision coach grades every bet, insurance decision and play against basic strategy and the Hi-Lo true count, and explains each mistake |
-| Counting | Hi-Lo running count on a dealt stream of cards |
+| Game | Full shoes at a table with other players, a discard tray and a cut card that moves. A decision coach grades every bet, insurance decision and play against basic strategy and the Hi-Lo true count. Surprise count checks ask your running count, decks left and true count; every shoe ends with a review. Casino mode holds all feedback until the shoe is over |
+| Counting | Readiness check (deck countdown, flashcards, true count; pass/fail is saved), running count (self-paced or timed), deck estimation from the tray, true count and bet |
 | Strategy | Basic strategy drill with explanations, review and heatmap |
-| Deviations | Index plays at a given true count |
+| Deviations | Illustrious 18 and Fab 4 index plays at a given true count |
 | Betting | Bet ramps by true count, with Kelly sizing |
 | Charts | Printable strategy and deviation charts; click a cell to drill it |
+| Review | Accuracy across saved shoes, most-missed spots, drill and readiness history |
+| Journal | For real sessions: bankroll, a pre-session check-in with red flags, live stop-loss/tilt guardrails, a post-session reflection and a discipline score. A busted bankroll locks new sessions |
+
+Press <kbd>?</kbd> anywhere for a cheat sheet. Progress is saved in your
+browser (export a backup from Settings), and the built site works offline and
+can be installed as an app.
 
 For education only. This is not gambling advice.

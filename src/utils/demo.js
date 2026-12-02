@@ -30,13 +30,13 @@ export const DEMO_ROUNDS = [
   },
   {
     title: 'A negative count',
-    runningCount: -7,
+    runningCount: -10,
     decksRemaining: 3,
     // You: 10 + 3 = 13 vs dealer 3 (hole 10). Then 5 (to you if you hit), then 9.
     cards: ['10♦', '3♣', '3♥', '10♠', '5♣', '9♦'],
     steps: [
-      'The count is −2: the cards left favor the dealer. Bet the minimum.',
-      'You get 13 against a 3. Basic strategy says stand, but at −2 or lower the count says hit.',
+      'The count is −3: the cards left favor the dealer. Bet the minimum.',
+      'You get 13 against a 3. Basic strategy says stand, but below −2 the count says hit.',
       'Hit for the count play.',
     ],
   },

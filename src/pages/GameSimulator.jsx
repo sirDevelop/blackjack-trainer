@@ -6,26 +6,77 @@ import CountingDisplay from '@/components/CountingDisplay';
 import DecisionCoach, { DecisionFeedback } from '@/components/DecisionCoach';
 import BetSizingTrainer from '@/components/BetSizingTrainer';
 import GameStats from '@/components/GameStats';
-import { Card } from '@/components/ui/card';
+import DiscardTray from '@/components/DiscardTray';
+import PlayingCard from '@/components/PlayingCard';
+import CountCheckDialog from '@/components/CountCheckDialog';
+import ShoeSummary from '@/components/ShoeSummary';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { GAME_STATES } from '@/utils/constants';
 import { getBasicStrategyAction, getDeviationAction, formatCount } from '@/utils/basicStrategy';
 import { ACTION_LABELS, gradeBet, gradeInsurance, gradePlay } from '@/utils/coach';
 import { DEMO_ROUNDS } from '@/utils/demo';
-import { Lightbulb, PlayCircle } from 'lucide-react';
+import { compactGrade } from '@/utils/shoeRecord';
+import { push } from '@/utils/storage';
+import { calculateHandValue } from '@/utils/basicStrategy';
+import { EyeOff, Lightbulb, PlayCircle } from 'lucide-react';
 
 const KEY_ACTIONS = { h: 'hit', s: 'stand', d: 'double', p: 'split', r: 'surrender' };
 
+const freshShoe = (balance, peeking) => ({
+  grades: [],
+  checks: [],
+  rounds: 0,
+  startBalance: balance,
+  peeks: peeking ? 1 : 0,
+  cheatSheet: 0,
+});
+
+const RESULT_TEXT = { win: 'Win', blackjack: 'Blackjack', lose: 'Lose', bust: 'Bust', push: 'Push' };
+
+/** Another player's seat: small cards, total and result. */
+const OtherSeat = ({ seat, cards, result }) => {
+  const { value, soft } = calculateHandValue(cards);
+  return (
+    <div className="min-w-0 rounded-md border border-gray-200 p-2 dark:border-gray-700">
+      <div className="mb-1 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <span>Player {seat}</span>
+        {cards.length > 0 && (
+          <span className="tabular-nums">
+            {soft && value <= 21 ? `soft ${value}` : value}
+            {result && ` · ${RESULT_TEXT[result]}`}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {cards.length ? cards.map((c, i) => <PlayingCard key={i} card={c} size="sm" />) : <div className="h-14" />}
+      </div>
+    </div>
+  );
+};
+
 const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
-  const game = useBlackjackGame(settings.numberOfDecks, settings.startingBalance, demo ? DEMO_ROUNDS : null);
+  const game = useBlackjackGame(settings.numberOfDecks, settings.startingBalance, demo ? DEMO_ROUNDS : null, {
+    penetration: settings.penetration,
+    otherPlayers: settings.otherPlayers,
+  });
   const [showCounts, setShowCounts] = useState(settings.showCounts || demo);
+  // Casino mode: no feedback or hints until the shoe is over.
+  const casino = settings.feedback === 'shoe' && !demo;
+  const shoe = useRef(null);
+  if (!shoe.current) shoe.current = freshShoe(settings.startingBalance, settings.showCounts);
+  const [shoeNumber, setShoeNumber] = useState(1);
+  const [check, setCheck] = useState(null); // pending count check
+  const [shoeReview, setShoeReview] = useState(null); // finished shoe record
   const demoRound = demo ? DEMO_ROUNDS[game.scriptIndex] : null;
   const [log, setLog] = useState([]); // every graded decision this session
   const [roundLog, setRoundLog] = useState([]); // graded decisions this hand
   const tableRef = useRef(null);
 
   const useCount = settings.enableDeviations;
-  const showHint = settings.showStrategy;
+  const showHint = settings.showStrategy && !casino;
   const hand = game.playerHands[game.currentHandIndex] ?? [];
   const upcard = game.dealerHand[0];
   const allowed = {
@@ -39,10 +90,60 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
   const record = (grade) => {
     setLog((prev) => [...prev, grade]);
     setRoundLog((prev) => [...prev, grade]);
+    if (!demo) shoe.current.grades.push(compactGrade(grade));
   };
+
+  const endShoe = (partial = false) => {
+    const s = shoe.current;
+    const rec = {
+      id: Date.now(),
+      date: new Date().toISOString(),
+      shoe: shoeNumber,
+      partial,
+      decks: settings.numberOfDecks,
+      rounds: s.rounds,
+      net: game.balance - s.startBalance,
+      grades: s.grades,
+      checks: s.checks,
+      peeks: s.peeks,
+      cheatSheet: s.cheatSheet,
+    };
+    if (rec.rounds > 0) push('shoes', rec, 300);
+    setShoeReview(rec);
+  };
+
+  const nextShoe = () => {
+    game.shuffle();
+    shoe.current = freshShoe(game.balance, showCounts);
+    setShoeNumber((n) => n + 1);
+    setShoeReview(null);
+    setLog([]);
+    setRoundLog([]);
+  };
+
+  const onCheckDone = (result) => {
+    shoe.current.checks.push(result);
+    setCheck(null);
+    if (result.final) endShoe();
+  };
+
+  const toggleCounts = () => {
+    if (!showCounts) shoe.current.peeks += 1;
+    setShowCounts((v) => !v);
+  };
+
+  // Opening the cheat sheet mid-shoe is fine while learning, but it's noted in the review.
+  useEffect(() => {
+    const onCheatSheet = () => {
+      if (tableRef.current?.offsetParent) shoe.current.cheatSheet += 1;
+    };
+    window.addEventListener('bjt-cheatsheet', onCheatSheet);
+    return () => window.removeEventListener('bjt-cheatsheet', onCheatSheet);
+  }, []);
 
   const handleBet = (amount) => {
     setRoundLog([]);
+    shoe.current.rounds += 1;
     if (useCount) record(gradeBet({ bet: amount, minBet: settings.minBet, maxBet: settings.maxBet, trueCount: game.trueCount }));
     game.placeBet(amount);
   };
@@ -72,18 +173,30 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
 
   const handleNewRound = () => {
     setRoundLog([]);
-    game.newRound();
+    const { shoeOver } = game.newRound();
+    if (demo) return;
+    const snapshot = {
+      runningCount: game.runningCount,
+      cardsRemaining: game.cardsRemaining,
+      totalCards: game.totalCards,
+      discards: game.totalCards - game.cardsRemaining,
+      trueCount: game.trueCount,
+      id: Date.now(),
+    };
+    if (shoeOver) setCheck({ ...snapshot, final: true });
+    else if (Math.random() < settings.countCheckChance) setCheck({ ...snapshot, final: false });
   };
 
   // Keyboard: H/S/D/P/R to play, Y/N for insurance, Enter for next hand.
   const handlers = useRef();
-  handlers.current = { handleAction, handleInsurance, handleNewRound, state: game.gameState };
+  handlers.current = { handleAction, handleInsurance, handleNewRound, state: game.gameState, blocked: !!(check || shoeReview) };
   useEffect(() => {
     const onKey = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (!tableRef.current?.offsetParent) return; // tab not visible
-      const { state, ...h } = handlers.current;
+      const { state, blocked, ...h } = handlers.current;
+      if (blocked) return;
       const key = e.key.toLowerCase();
       if (state === GAME_STATES.PLAYER_TURN && KEY_ACTIONS[key]) {
         e.preventDefault();
@@ -146,7 +259,17 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-4 sm:p-6" ref={tableRef}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-bold sm:text-2xl">Blackjack table</h2>
+              <div>
+                <h2 className="text-xl font-bold sm:text-2xl">Blackjack table</h2>
+                {!demo && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Shoe {shoeNumber}
+                    {settings.shoesPerSession ? ` of ${settings.shoesPerSession} planned` : ''} · round {shoe.current.rounds}
+                    {settings.otherPlayers > 0 && ` · ${settings.otherPlayers} other player${settings.otherPlayers > 1 ? 's' : ''}`}
+                    {casino && ' · casino mode'}
+                  </p>
+                )}
+              </div>
               <dl className="flex gap-4 text-sm tabular-nums">
                 <div>
                   <dt className="inline text-gray-500 dark:text-gray-400">Balance </dt>
@@ -182,13 +305,36 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
             <Separator className="mb-2" />
 
             <div className="space-y-3">
-              <Hand cards={game.dealerHand} title="Dealer" />
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <Hand cards={game.dealerHand} title="Dealer" />
+                </div>
+                {!demo && (
+                  <figure className="flex shrink-0 flex-col items-center gap-1 pt-2">
+                    <DiscardTray
+                      discarded={game.discards}
+                      totalCards={game.totalCards}
+                      markings={settings.trayMarkings}
+                      height={120}
+                    />
+                    <figcaption className="text-[11px] text-gray-500 dark:text-gray-400">Discards</figcaption>
+                  </figure>
+                )}
+              </div>
 
               <p role="status" aria-live="polite" className={`min-h-6 text-center text-sm font-medium ${statusTone}`}>
                 {game.message}
               </p>
 
               <Separator />
+
+              {game.others.length > 0 && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {game.others.map((cards, i) => (
+                    <OtherSeat key={i} seat={i + 2} cards={cards} result={game.othersResults[i]} />
+                  ))}
+                </div>
+              )}
 
               <div className={game.playerHands.length > 1 ? 'grid gap-2 sm:grid-cols-2' : ''}>
                 {game.playerHands.map((h, index) => (
@@ -223,7 +369,15 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
                 maxBet={settings.maxBet}
               />
 
-              {roundLog.length > 0 && (
+              {game.gameState === GAME_STATES.BETTING && !demo && shoe.current.rounds > 0 && (
+                <div className="flex justify-end">
+                  <Button variant="ghost" size="sm" onClick={() => endShoe(true)}>
+                    End shoe and review
+                  </Button>
+                </div>
+              )}
+
+              {!casino && roundLog.length > 0 && (
                 <section aria-label="How you played this hand" className="space-y-2 pt-1">
                   <h3 className="text-sm font-medium text-gray-600 dark:text-gray-300">This hand</h3>
                   <ol className="space-y-2">
@@ -243,11 +397,25 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
             trueCount={game.trueCount}
             decksRemaining={game.decksRemaining}
             showCounts={showCounts}
-            onToggleCounts={() => setShowCounts((v) => !v)}
+            onToggleCounts={toggleCounts}
           />
         </div>
 
         <div className="space-y-6">
+          {casino ? (
+            <Card>
+              <CardContent className="space-y-2 pt-6 text-sm text-gray-600 dark:text-gray-300">
+                <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+                  <EyeOff className="h-5 w-5" /> Casino mode
+                </h3>
+                <p>
+                  No hints or feedback until the cut card comes out, like a real table. Every decision is still graded,
+                  and you'll see the full review at the end of the shoe.
+                </p>
+                <p>Switch back to coach mode in Settings.</p>
+              </CardContent>
+            </Card>
+          ) : (
           <DecisionCoach
             log={log}
             useCount={useCount}
@@ -255,6 +423,7 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
             onUseCountChange={(v) => onSettingsChange?.({ enableDeviations: v })}
             onShowHintChange={(v) => onSettingsChange?.({ showStrategy: v })}
           />
+          )}
 
           <BetSizingTrainer
             trueCount={game.trueCount}
@@ -267,6 +436,35 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
       </div>
 
       <GameStats stats={stats} />
+
+      <CountCheckDialog
+        key={check?.id}
+        check={check}
+        askDecks={settings.askDecks}
+        markings={settings.trayMarkings}
+        onDone={onCheckDone}
+      />
+
+      <Dialog open={!!shoeReview} onOpenChange={(open) => !open && nextShoe()}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Shoe {shoeReview?.shoe} review</DialogTitle>
+            <DialogDescription>
+              Judge yourself on these numbers, not the result: a few shoes of results is almost all variance.
+            </DialogDescription>
+          </DialogHeader>
+          {shoeReview && <ShoeSummary record={shoeReview} />}
+          {shoeReview && settings.shoesPerSession > 0 && shoeReview.shoe >= settings.shoesPerSession && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              ! That's {shoeReview.shoe} shoes, your planned session length. At a real table, this is where you color up
+              and leave, win or lose.
+            </p>
+          )}
+          <Button onClick={nextShoe} autoFocus>
+            Shuffle and start shoe {(shoeReview?.shoe ?? 0) + 1}
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

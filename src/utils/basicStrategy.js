@@ -204,23 +204,35 @@ export const explainCell = ({ table, row, upcard, code }) => {
   return `Hard ${row} can't bust. Hit to build a better hand.`;
 };
 
-// Hi-Lo index plays (the most valuable of the "Illustrious 18"). `pair: true`
-// means the hand must be a pair of tens. `direction` says which side of the
-// index the true count must be on for the play to apply. `unlessSurrender`
-// marks plays that only apply when late surrender isn't available (with
-// surrender, surrendering 15/16 against a 10 is better than standing).
+// Hi-Lo index plays for this game (H17, multi-deck): the Illustrious 18 and
+// the Fab 4 surrenders. `pair: true` means the hand must be a pair of tens.
+// `direction` says which side of the index the true count must be on for the
+// play to apply. `unlessSurrender` marks plays that only apply when late
+// surrender isn't available (with surrender, surrendering 15/16 is better),
+// and `withSurrender` marks the Fab 4, which only apply when it is.
+// 11 vs A isn't listed: under H17 basic strategy already doubles it.
 export const DEVIATIONS = [
   { total: 16, upcard: '10', index: 0, direction: 'atOrAbove', action: 'stand', unlessSurrender: true },
   { total: 15, upcard: '10', index: 4, direction: 'atOrAbove', action: 'stand', unlessSurrender: true },
-  { total: 13, upcard: '2', index: -1, direction: 'atOrBelow', action: 'hit' },
-  { total: 13, upcard: '3', index: -2, direction: 'atOrBelow', action: 'hit' },
+  { total: 16, upcard: '9', index: 5, direction: 'atOrAbove', action: 'stand', unlessSurrender: true },
+  { total: 13, upcard: '2', index: -1, direction: 'below', action: 'hit' },
+  { total: 13, upcard: '3', index: -2, direction: 'below', action: 'hit' },
   { total: 12, upcard: '2', index: 3, direction: 'atOrAbove', action: 'stand' },
   { total: 12, upcard: '3', index: 2, direction: 'atOrAbove', action: 'stand' },
   { total: 12, upcard: '4', index: 0, direction: 'below', action: 'hit' },
+  { total: 12, upcard: '5', index: -2, direction: 'below', action: 'hit' },
+  { total: 12, upcard: '6', index: -1, direction: 'below', action: 'hit' },
   { total: 10, upcard: '10', index: 4, direction: 'atOrAbove', action: 'double' },
   { total: 10, upcard: 'A', index: 3, direction: 'atOrAbove', action: 'double' },
+  { total: 9, upcard: '2', index: 1, direction: 'atOrAbove', action: 'double' },
+  { total: 9, upcard: '7', index: 3, direction: 'atOrAbove', action: 'double' },
   { total: 20, pair: true, upcard: '5', index: 5, direction: 'atOrAbove', action: 'split' },
   { total: 20, pair: true, upcard: '6', index: 4, direction: 'atOrAbove', action: 'split' },
+  // Fab 4 surrenders
+  { total: 14, upcard: '10', index: 3, direction: 'atOrAbove', action: 'surrender', withSurrender: true },
+  { total: 15, upcard: '9', index: 2, direction: 'atOrAbove', action: 'surrender', withSurrender: true },
+  { total: 15, upcard: '10', index: 0, direction: 'below', action: 'hit', withSurrender: true },
+  { total: 15, upcard: 'A', index: -1, direction: 'below', action: 'hit', withSurrender: true },
 ];
 
 /** Take insurance when the Hi-Lo true count is at least this. */
@@ -235,7 +247,8 @@ export const deviationApplies = (d, trueCount) => {
 export const formatCount = (n) => (n > 0 ? `+${n}` : String(n));
 
 export const describeDeviation = (d) => {
-  const hand = d.pair ? '10,10' : `Hard ${d.total}${d.unlessSurrender ? ' (no surrender)' : ''}`;
+  const note = d.unlessSurrender ? ' (no surrender)' : d.withSurrender ? ' (surrender allowed)' : '';
+  const hand = d.pair ? '10,10' : `Hard ${d.total}${note}`;
   const when =
     d.direction === 'atOrAbove' ? `TC ≥ ${formatCount(d.index)}`
       : d.direction === 'atOrBelow' ? `TC ≤ ${formatCount(d.index)}`
@@ -266,6 +279,7 @@ export const findDeviation = (
       if (soft) return false;
       if (d.action === 'double' && !(canDouble && firstTwo)) return false;
       if (d.unlessSurrender && canSurrender && firstTwo) return false;
+      if (d.withSurrender && !(canSurrender && firstTwo)) return false;
       return true;
     }) ?? null
   );

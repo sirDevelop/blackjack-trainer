@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
 import { Toaster } from '@/components/ui/sonner';
+import SettingsPanel from '@/components/SettingsPanel';
+import CheatSheet from '@/components/CheatSheet';
+import { useStored } from '@/utils/storage';
+import { tableKey, withDefaults } from '@/utils/settings';
 
 import GameSimulator from './pages/GameSimulator';
 import CardCountingTrainer from './pages/CardCountingTrainer';
@@ -12,6 +13,8 @@ import BasicStrategyTrainer from './pages/BasicStrategyTrainer';
 import DeviationPractice from './pages/DeviationPractice';
 import BetSizingPractice from './pages/BetSizingPractice';
 import StrategyCharts from './pages/StrategyCharts';
+import Review from './pages/Review';
+import Journal from './pages/Journal';
 import Home from './pages/Home';
 
 import {
@@ -20,7 +23,9 @@ import {
   BookOpen,
   TrendingUp,
   DollarSign,
-  Settings,
+  History,
+  NotebookPen,
+  CircleHelp,
   Moon,
   Sun,
   FileText,
@@ -38,6 +43,8 @@ const TABS = [
   { id: 'deviations', label: 'Deviations', icon: TrendingUp },
   { id: 'betting', label: 'Betting', icon: DollarSign },
   { id: 'charts', label: 'Charts', icon: FileText },
+  { id: 'review', label: 'Review', icon: History },
+  { id: 'journal', label: 'Journal', icon: NotebookPen },
 ];
 
 // ?demo=1 turns on a guided tour with set-up hands for showing the app.
@@ -89,16 +96,27 @@ function App() {
     selectTab('strategy');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const [settings, setSettings] = useState({
-    numberOfDecks: 6,
-    minBet: 10,
-    maxBet: 1000,
-    startingBalance: 1000,
-    showCounts: false,
-    showStrategy: false,
-    enableDeviations: true,
-    penetration: 0.75
-  });
+  const [savedSettings, saveSettings] = useStored('settings', {});
+  const settings = withDefaults(savedSettings);
+  const updateSettings = (patch) => saveSettings((prev) => ({ ...withDefaults(prev), ...patch }));
+
+  // "?" opens the cheat sheet from anywhere (except while typing).
+  const [cheatSheet, setCheatSheet] = useState(false);
+  const openCheatSheet = () => {
+    setCheatSheet(true);
+    window.dispatchEvent(new Event('bjt-cheatsheet'));
+  };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== '?' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setCheatSheet(true);
+      window.dispatchEvent(new Event('bjt-cheatsheet'));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const toggleDarkMode = () => {
     setDarkMode(!darkMode);
@@ -130,6 +148,9 @@ function App() {
             </button>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-4">
+              <Button variant="ghost" size="icon" onClick={openCheatSheet} aria-label="Cheat sheet (press ?)" title="Cheat sheet (?)">
+                <CircleHelp className="w-5 h-5" />
+              </Button>
               <Button variant="ghost" size="icon" asChild>
                 <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Source code on GitHub">
                   <Github className="w-5 h-5" />
@@ -168,7 +189,7 @@ function App() {
       <main className="container mx-auto px-4 py-4 sm:py-8">
         <Tabs value={activeTab} onValueChange={selectTab} className="w-full">
           <div className="sticky top-0 z-20 -mx-4 mb-4 bg-green-50/95 px-4 py-2 backdrop-blur dark:bg-gray-900/95 sm:static sm:mx-0 sm:mb-6 sm:bg-transparent sm:p-0 sm:backdrop-blur-none sm:dark:bg-transparent">
-            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto [scrollbar-width:none] lg:grid lg:grid-cols-7">
+            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto [scrollbar-width:none] xl:grid xl:grid-cols-9">
               {TABS.map((tab) => {
                 const TabIcon = tab.icon;
                 return (
@@ -187,9 +208,10 @@ function App() {
 
           <TabsContent value="game" className="space-y-6">
             <GameSimulator
+              key={DEMO ? 'demo' : tableKey(settings)}
               settings={settings}
               demo={DEMO}
-              onSettingsChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+              onSettingsChange={updateSettings}
             />
           </TabsContent>
 
@@ -215,53 +237,28 @@ function App() {
           <TabsContent value="charts" className="space-y-6">
             <StrategyCharts onPracticeHand={practiceHand} />
           </TabsContent>
+
+          <TabsContent value="review" className="space-y-6">
+            <Review onNavigate={navigate} />
+          </TabsContent>
+
+          <TabsContent value="journal" className="space-y-6">
+            <Journal settings={settings} />
+          </TabsContent>
         </Tabs>
 
-        {activeTab !== 'home' && (
-        <Card className="mt-8">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Settings className="w-5 h-5" />
-              Settings
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="flex flex-row-reverse items-center justify-end gap-3">
-                <Label htmlFor="show-counts">Show the real count at the table</Label>
-                <Switch
-                  id="show-counts"
-                  checked={settings.showCounts}
-                  onCheckedChange={(checked) =>
-                    setSettings({ ...settings, showCounts: checked })
-                  }
-                />
-              </div>
-              <div className="flex flex-row-reverse items-center justify-end gap-3">
-                <Label htmlFor="show-strategy">Show the right play before I act</Label>
-                <Switch
-                  id="show-strategy"
-                  checked={settings.showStrategy}
-                  onCheckedChange={(checked) =>
-                    setSettings({ ...settings, showStrategy: checked })
-                  }
-                />
-              </div>
-              <div className="flex flex-row-reverse items-center justify-end gap-3">
-                <Label htmlFor="enable-deviations">Grade using the count</Label>
-                <Switch
-                  id="enable-deviations"
-                  checked={settings.enableDeviations}
-                  onCheckedChange={(checked) =>
-                    setSettings({ ...settings, enableDeviations: checked })
-                  }
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        )}
+        {activeTab !== 'home' && <SettingsPanel settings={settings} onChange={updateSettings} />}
       </main>
+
+      <CheatSheet
+        open={cheatSheet}
+        onOpenChange={setCheatSheet}
+        settings={settings}
+        onOpenCharts={() => {
+          setCheatSheet(false);
+          navigate('charts');
+        }}
+      />
 
       <footer className="mt-10 sm:mt-16 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
         <div className="container mx-auto px-4 py-6">

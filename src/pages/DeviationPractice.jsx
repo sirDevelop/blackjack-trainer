@@ -11,9 +11,10 @@ import { gradePlay } from '@/utils/coach';
 import { handForCell } from '@/utils/drill';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 
-// Surrender is left out of this drill so the classic 15/16 vs 10 stand
-// indices apply (with surrender available, surrendering is better).
-const DRILL_OPTIONS = { canDouble: true, canSurrender: false, canSplit: true };
+// Surrender is only offered for the Fab 4 surrender spots, so the classic
+// 15/16 stand indices apply elsewhere (with surrender available, surrendering
+// 15/16 is better).
+const optionsFor = (deviation) => ({ canDouble: true, canSurrender: !!deviation.withSurrender, canSplit: true });
 
 const DeviationPractice = () => {
   const [scenario, setScenario] = useState(null);
@@ -44,7 +45,7 @@ const DeviationPractice = () => {
       upcard: scenario.dealerUpcard,
       action,
       trueCount,
-      ...DRILL_OPTIONS,
+      ...optionsFor(scenario.deviation),
     });
     const shouldDeviate = Boolean(grade.deviation);
     setFeedback(grade);
@@ -103,7 +104,9 @@ const DeviationPractice = () => {
               <strong>Current true count:</strong> {trueCount > 0 ? '+' : ''}{trueCount}. Does the index play apply?
             </div>
             <div className="text-xs mt-2 text-gray-500 dark:text-gray-400">
-              Surrender isn't offered in this drill.
+              {scenario.deviation.withSurrender
+                ? 'Late surrender is allowed on this hand.'
+                : "Surrender isn't offered on this hand."}
             </div>
           </div>
 
@@ -126,14 +129,17 @@ const DeviationPractice = () => {
           </div>
 
           {!feedback ? (
-            <div className="grid grid-cols-2 gap-2">
-              {['hit', 'stand', 'double', 'split'].map((action) => (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {['hit', 'stand', 'double', 'split', 'surrender'].map((action) => (
                 <Button
                   key={action}
                   onClick={() => handleAction(action)}
                   size="lg"
                   className="w-full capitalize"
-                  disabled={action === 'split' && !isPairHand(scenario.playerHand)}
+                  disabled={
+                    (action === 'split' && !isPairHand(scenario.playerHand)) ||
+                    (action === 'surrender' && !scenario.deviation.withSurrender)
+                  }
                 >
                   {action}
                 </Button>

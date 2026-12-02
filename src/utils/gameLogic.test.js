@@ -19,12 +19,19 @@ describe('Deck', () => {
   });
 
   it('flags a reshuffle at the penetration point but never reshuffles mid-hand', () => {
-    const deck = new Deck(1);
+    const deck = new Deck(1, 0.75, () => 0.5); // 0.5 puts the cut card exactly on target
     deck.setPenetration(0.5);
     for (let i = 0; i < 26; i++) deck.draw();
     expect(deck.needsReshuffle()).toBe(true);
     deck.draw();
     expect(deck.getDealtCards()).toHaveLength(27);
+  });
+
+  it('varies the cut card by up to 3% of the shoe', () => {
+    const at = (r) => new Deck(6, 0.75, () => r).cutAt;
+    expect(at(0.5)).toBe(234);
+    expect(at(0)).toBe(234 - 9);
+    expect(at(0.9999)).toBe(234 + 9);
   });
 
   it('only resets on its own when the shoe is empty', () => {
