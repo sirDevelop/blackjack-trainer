@@ -177,8 +177,18 @@ function App() {
               1. Strategy drill: try 12 vs 3
             </button>
             <button type="button" onClick={() => navigate('game')} className="underline underline-offset-2 hover:no-underline">
-              2. Game: three hands where the count changes the play
+              2. Game: three hands, a count check and a shoe review
             </button>
+            <button type="button" onClick={() => navigate('counting')} className="underline underline-offset-2 hover:no-underline">
+              3. Counting drills
+            </button>
+            <button type="button" onClick={() => navigate('review')} className="underline underline-offset-2 hover:no-underline">
+              4. Review: sample history
+            </button>
+            <button type="button" onClick={() => navigate('journal')} className="underline underline-offset-2 hover:no-underline">
+              5. Journal: sample sessions
+            </button>
+            <span className="text-xs text-violet-700 dark:text-violet-300">Sample data only; your real progress isn't touched.</span>
             <a href={window.location.pathname} className="ml-auto text-violet-700 hover:underline dark:text-violet-300">
               Exit demo
             </a>

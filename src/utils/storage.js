@@ -1,8 +1,12 @@
 // Saved progress: everything lives in this browser's localStorage, under one
 // prefix, so it can be exported and imported as a single backup file.
 import { useCallback, useEffect, useState } from 'react';
+import { demoData } from './demoData';
 
-const PREFIX = 'bjt_';
+// Demo mode (?demo=1) reads and writes its own copy of everything, seeded
+// with sample history on each load, so it never touches real progress.
+const IS_DEMO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
+const PREFIX = IS_DEMO ? 'bjt_demo_' : 'bjt_';
 const EVENT = 'bjt-storage';
 const APP_ID = 'blackjack-trainer';
 
@@ -84,3 +88,13 @@ export const useStored = (key, fallback) => {
 
   return [value, update];
 };
+
+if (IS_DEMO) {
+  for (const [key, value] of Object.entries(demoData())) {
+    try {
+      localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    } catch {
+      // Storage unavailable: the demo still runs, just without sample history.
+    }
+  }
+}

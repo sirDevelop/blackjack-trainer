@@ -90,7 +90,7 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
   const record = (grade) => {
     setLog((prev) => [...prev, grade]);
     setRoundLog((prev) => [...prev, grade]);
-    if (!demo) shoe.current.grades.push(compactGrade(grade));
+    shoe.current.grades.push(compactGrade(grade));
   };
 
   const endShoe = (partial = false) => {
@@ -108,7 +108,7 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
       peeks: s.peeks,
       cheatSheet: s.cheatSheet,
     };
-    if (rec.rounds > 0) push('shoes', rec, 300);
+    if (rec.rounds > 0) push('shoes', rec, 300); // demo mode saves to its own sample history
     setShoeReview(rec);
   };
 
@@ -173,8 +173,15 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
 
   const handleNewRound = () => {
     setRoundLog([]);
-    const { shoeOver } = game.newRound();
-    if (demo) return;
+    // In the demo, hand 1 is followed by a count check and the cut card comes
+    // out after the last set-up hand, so the whole loop shows in three hands.
+    const demoHand = demo ? game.scriptIndex : null;
+    if (demo && (demoHand == null || demoHand >= DEMO_ROUNDS.length)) {
+      game.newRound();
+      return;
+    }
+    const { shoeOver: realShoeOver } = game.newRound();
+    const shoeOver = demo ? demoHand === DEMO_ROUNDS.length - 1 : realShoeOver;
     const snapshot = {
       runningCount: game.runningCount,
       cardsRemaining: game.cardsRemaining,
@@ -182,9 +189,10 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
       discards: game.totalCards - game.cardsRemaining,
       trueCount: game.trueCount,
       id: Date.now(),
+      demo,
     };
     if (shoeOver) setCheck({ ...snapshot, final: true });
-    else if (Math.random() < settings.countCheckChance) setCheck({ ...snapshot, final: false });
+    else if (demo ? demoHand === 0 : Math.random() < settings.countCheckChance) setCheck({ ...snapshot, final: false });
   };
 
   // Keyboard: H/S/D/P/R to play, Y/N for insurance, Enter for next hand.
@@ -309,7 +317,7 @@ const GameSimulator = ({ settings, onSettingsChange, demo = false }) => {
                 <div className="min-w-0 flex-1">
                   <Hand cards={game.dealerHand} title="Dealer" />
                 </div>
-                {!demo && (
+                {(
                   <figure className="flex shrink-0 flex-col items-center gap-1 pt-2">
                     <DiscardTray
                       discarded={game.discards}

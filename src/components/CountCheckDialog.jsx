@@ -58,7 +58,11 @@ const CountCheckDialog = ({ check, askDecks, markings, onDone }) => {
     <Dialog open onOpenChange={() => {}}>
       <DialogContent className="max-w-xl [&>button:last-child]:hidden" onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>{check.final ? 'Cut card: final count for this shoe' : 'Count check'}</DialogTitle>
+          <DialogTitle>{check.final
+              ? check.demo
+                ? 'End of the demo shoe: final count'
+                : 'Cut card: final count for this shoe'
+              : 'Surprise count check'}</DialogTitle>
           <DialogDescription>
             No peeking. Estimate decks from the tray: it holds the whole {Math.round(check.totalCards / 52)}-deck shoe.
           </DialogDescription>

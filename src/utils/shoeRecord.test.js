@@ -73,3 +73,16 @@ describe('shoe summaries', () => {
     expect(status([1, 10], 0.9)).toBe('bad');
   });
 });
+
+describe('demo sample data', () => {
+  it('produces history the Review tab can summarize', async () => {
+    const { demoData } = await import('./demoData');
+    const data = demoData(new Date('2026-12-02T12:00:00Z').getTime());
+    expect(data.shoes).toHaveLength(3);
+    expect(mostMissed(data.shoes)[0]).toMatchObject({ situation: 'hard 16 vs 10', misses: 3 });
+    const s = summarize(data.shoes);
+    expect(s.plays[1]).toBeGreaterThan(0);
+    expect(s.rc[1]).toBe(9);
+    for (const g of data.shoes.flatMap((r) => r.grades)) if (g.index) expect(g.index.when).toMatch(/TC/);
+  });
+});

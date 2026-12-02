@@ -14,6 +14,7 @@ export const DEMO_ROUNDS = [
       'The true count is +4: the cards left favor you. Bet more than the $10 minimum.',
       'You get 10 against a King. Basic strategy says hit, but at +4 the count says double.',
       'Double for the count play, or Hit to watch the coach catch the mistake.',
+      'After the hand comes a surprise count check: running count, decks left from the tray, true count.',
     ],
   },
   {
@@ -38,6 +39,7 @@ export const DEMO_ROUNDS = [
       'The count is −3: the cards left favor the dealer. Bet the minimum.',
       'You get 13 against a 3. Basic strategy says stand, but below −2 the count says hit.',
       'Hit for the count play.',
+      'Then the demo shoe ends: one last count check and a review of everything you did.',
     ],
   },
 ];
