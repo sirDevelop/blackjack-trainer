@@ -59,6 +59,14 @@ and the double/surrender fallbacks), Hi-Lo counting, dealer rules and payouts.
 A seeded property test checks that for **every** chart cell the drill's hand
 generator deals a hand that maps back to that exact cell.
 
+## Accounts (optional)
+
+Sign in with Google, GitHub or Discord to keep progress across devices. Auth and
+storage run on Supabase; each person gets a profile on first sign-in, and row
+level security keeps every account's data private. Without the two
+`VITE_SUPABASE_*` values (see `.env.example` and `TODO.md`) the sign-in button is
+hidden and everything stays in the browser, as before.
+
 ## Run locally
 
 ```bash

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import SettingsPanel from '@/components/SettingsPanel';
 import CheatSheet from '@/components/CheatSheet';
+import AccountMenu from '@/components/AccountMenu';
 import { useStored } from '@/utils/storage';
 import { tableKey, withDefaults } from '@/utils/settings';
 
@@ -150,6 +151,7 @@ function App() {
             </button>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-4">
+              <AccountMenu />
               <Button variant="ghost" size="icon" onClick={openCheatSheet} aria-label="Cheat sheet (press ?)" title="Cheat sheet (?)">
                 <CircleHelp className="w-5 h-5" />
               </Button>

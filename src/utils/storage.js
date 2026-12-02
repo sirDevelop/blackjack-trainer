@@ -8,6 +8,8 @@ import { demoData } from './demoData';
 const IS_DEMO = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
 const PREFIX = IS_DEMO ? 'bjt_demo_' : 'bjt_';
 const EVENT = 'bjt-storage';
+/** Fired on window with the changed key as `detail` after every save. */
+export const STORAGE_EVENT = EVENT;
 const APP_ID = 'blackjack-trainer';
 
 /** Every stored key, so a backup is complete. */
